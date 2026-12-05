@@ -7,6 +7,12 @@ import {
   assertPlatformOwner,
   getSessionByToken,
 } from '@ecommerce/auth';
+import {
+  type CartIdentity,
+  CommerceError,
+  GUEST_CART_COOKIE_NAME,
+  hashGuestCartToken,
+} from '@ecommerce/commerce';
 import { getDb } from '@ecommerce/db';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -50,8 +56,21 @@ export async function requireApiMerchant(options?: {
   return assertMerchantAccess(session, options);
 }
 
+export async function getServerCartIdentity(): Promise<CartIdentity> {
+  const session = await getServerSession();
+  if (session) {
+    return { customerId: session.user.id };
+  }
+  const cookieStore = await cookies();
+  const rawGuest = cookieStore.get(GUEST_CART_COOKIE_NAME)?.value;
+  if (rawGuest) {
+    return { guestTokenHash: hashGuestCartToken(rawGuest) };
+  }
+  return {};
+}
+
 export function handleApiError(err: unknown): NextResponse {
-  if (err instanceof AuthError) {
+  if (err instanceof AuthError || err instanceof CommerceError) {
     return NextResponse.json(
       { error: err.code, message: err.message },
       { status: err.statusCode },

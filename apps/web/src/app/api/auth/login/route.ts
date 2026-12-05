@@ -4,6 +4,11 @@ import {
   loginRateLimiter,
   verifyPassword,
 } from '@ecommerce/auth';
+import {
+  GUEST_CART_COOKIE_NAME,
+  hashGuestCartToken,
+  mergeGuestCartIntoCustomerCart,
+} from '@ecommerce/commerce';
 import { getEnv } from '@ecommerce/config';
 import { eq, getDb, merchantUsers, users } from '@ecommerce/db';
 import { NextRequest, NextResponse } from 'next/server';
@@ -12,7 +17,7 @@ import { z } from 'zod';
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
-  scope: z.enum(['admin', 'merchant']).optional(),
+  scope: z.enum(['admin', 'merchant', 'customer']).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -73,6 +78,11 @@ export async function POST(request: NextRequest) {
     }
 
     await loginRateLimiter.reset(rateKey);
+    const guestToken = request.cookies.get(GUEST_CART_COOKIE_NAME)?.value;
+    if (guestToken) {
+      await mergeGuestCartIntoCustomerCart(db, hashGuestCartToken(guestToken), user.id);
+    }
+
     const { token, session } = await createSession(db, user.id);
     const env = getEnv();
 
@@ -91,6 +101,9 @@ export async function POST(request: NextRequest) {
       (env.NODE_ENV === 'production' && env.DEFAULT_STORE_PROTOCOL === 'https');
     const cookieOpts = getSessionCookieOptions(session.expiresAt, isHttps);
     response.cookies.set(cookieOpts.name, token, cookieOpts);
+    if (guestToken) {
+      response.cookies.set(GUEST_CART_COOKIE_NAME, '', { httpOnly: true, path: '/', maxAge: 0 });
+    }
     return response;
   } catch (err) {
     console.error('Login error:', err);

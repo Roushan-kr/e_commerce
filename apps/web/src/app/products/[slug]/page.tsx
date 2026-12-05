@@ -1,3 +1,4 @@
+import { AddToCartButton } from '@/components/add-to-cart-button';
 import { formatInrFromPaise } from '@/lib/money';
 import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
@@ -68,6 +69,10 @@ export default async function ProductDetailPage({
           {product.description && (
             <p className="mt-6 text-neutral-700">{product.description}</p>
           )}
+          <AddToCartButton
+            productId={product.id}
+            disabled={product.stockQuantity - product.reservedQuantity <= 0}
+          />
         </div>
       </main>
     );
@@ -119,6 +124,10 @@ export default async function ProductDetailPage({
         {product.description && (
           <p className="mt-6 text-neutral-700">{product.description}</p>
         )}
+        <AddToCartButton
+          productId={product.id}
+          disabled={product.stockQuantity - product.reservedQuantity <= 0}
+        />
       </div>
     </main>
   );

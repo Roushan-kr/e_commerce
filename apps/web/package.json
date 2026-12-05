@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ecommerce/auth": "workspace:*",
+    "@ecommerce/commerce": "workspace:*",
     "@ecommerce/config": "workspace:*",
     "@ecommerce/db": "workspace:*",
     "@ecommerce/tenancy": "workspace:*",
