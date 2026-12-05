@@ -19,6 +19,7 @@ import {
   webhookEvents,
 } from '@ecommerce/db';
 import { recordPaymentCaptureLedger, recordRefundLedger } from '@ecommerce/ledger';
+import { consumeCouponRedemptionsTx } from '@ecommerce/promotions';
 import { CashfreePaymentProvider } from './providers/cashfree';
 import { MockPaymentProvider } from './providers/mock';
 import { PaymentError, type PaymentProvider } from './types';
@@ -227,7 +228,7 @@ async function settleAttemptSuccessTx(
         orderId: order.id,
         merchantOrderId: sub.id,
         merchantId: sub.merchantId,
-        grossAmountPaise: sub.subtotalPaise,
+        grossAmountPaise: sub.commissionPaise + sub.merchantAmountPaise,
         commissionPaise: sub.commissionPaise,
         merchantPayablePaise: sub.merchantAmountPaise,
         currency: order.currency,
@@ -263,9 +264,12 @@ async function settleAttemptSuccessTx(
     paymentAttemptId: attempt.id,
     orderId: order.id,
     totalPaise: order.totalPaise,
+    platformDiscountPaise: order.platformDiscountPaise,
     currency: order.currency,
     allocations: allocationInputs,
   });
+
+  await consumeCouponRedemptionsTx(tx, order.id);
 
   return {
     expired: false,

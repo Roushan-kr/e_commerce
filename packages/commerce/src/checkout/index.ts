@@ -16,6 +16,11 @@ import { type CartIdentity } from '../cart';
 import { calculateCommissionPaise } from '../commission';
 import { CommerceError } from '../errors';
 import { DEFAULT_RESERVATION_MINUTES, reserveInventoryForOrder } from '../inventory';
+import {
+  PromotionError,
+  reserveCouponRedemptionsTx,
+  validateAndAllocateCoupons,
+} from '@ecommerce/promotions';
 
 export interface CheckoutInput {
   identity: CartIdentity;
@@ -26,11 +31,16 @@ export interface CheckoutInput {
   billingAddress?: AddressSnapshot;
   idempotencyKey?: string;
   reservationMinutes?: number;
+  couponCodes?: string[];
 }
 
 export interface CheckoutResult {
   orderId: string;
   orderNumber: string;
+  subtotalPaise: number;
+  discountPaise: number;
+  platformDiscountPaise: number;
+  merchantDiscountPaise: number;
   totalPaise: number;
   status: string;
   paymentStatus: string;
@@ -69,6 +79,10 @@ export async function submitCheckout(
       return {
         orderId: existing.id,
         orderNumber: existing.orderNumber,
+        subtotalPaise: existing.subtotalPaise,
+        discountPaise: existing.discountPaise,
+        platformDiscountPaise: existing.platformDiscountPaise,
+        merchantDiscountPaise: existing.merchantDiscountPaise,
         totalPaise: existing.totalPaise,
         status: existing.status,
         paymentStatus: existing.paymentStatus,
@@ -177,6 +191,26 @@ export async function submitCheckout(
       }
     }
 
+    const promo = await validateAndAllocateCoupons(tx, {
+      codes: input.couponCodes ?? [],
+      customerId: input.identity.customerId,
+      customerEmail: input.customerEmail,
+      merchantGroups: Array.from(groups.entries()).map(([merchantId, g]) => ({
+        merchantId,
+        subtotalPaise: g.subtotalPaise,
+        items: g.items.map((i) => ({
+          productId: i.product.id,
+          lineTotalPaise: i.lineTotalPaise,
+        })),
+      })),
+    }).catch((err) => {
+      if (err instanceof PromotionError) {
+        throw new CommerceError('VALIDATION_ERROR', err.statusCode, err.message);
+      }
+      throw err;
+    });
+
+    const finalTotalPaise = Math.max(0, parentSubtotalPaise - promo.totalDiscountPaise);
     const reservationMinutes = input.reservationMinutes ?? DEFAULT_RESERVATION_MINUTES;
     const reservationExpiresAt = new Date(Date.now() + reservationMinutes * 60 * 1000);
     const orderNumber = generateOrderNumber('ORD');
@@ -190,10 +224,12 @@ export async function submitCheckout(
         idempotencyKey: input.idempotencyKey ?? null,
         cartId: cartRow.id,
         subtotalPaise: parentSubtotalPaise,
-        discountPaise: 0,
+        discountPaise: promo.totalDiscountPaise,
+        platformDiscountPaise: promo.platformDiscountPaise,
+        merchantDiscountPaise: promo.merchantDiscountPaise,
         shippingPaise: 0,
         taxPaise: 0,
-        totalPaise: parentSubtotalPaise,
+        totalPaise: finalTotalPaise,
         currency: 'INR',
         status: 'pending_payment',
         paymentStatus: 'pending',
@@ -210,6 +246,15 @@ export async function submitCheckout(
       throw new Error('Failed to create parent order');
     }
 
+    if (promo.appliedRedemptions.length > 0) {
+      await reserveCouponRedemptionsTx(tx, {
+        orderId: createdOrder.id,
+        customerId: input.identity.customerId,
+        customerEmail: input.customerEmail,
+        redemptions: promo.appliedRedemptions,
+      });
+    }
+
     await reserveInventoryForOrder(tx, {
       orderId: createdOrder.id,
       expiresAt: reservationExpiresAt,
@@ -222,8 +267,18 @@ export async function submitCheckout(
 
     let suborderIndex = 1;
     for (const [merchantId, group] of groups.entries()) {
+      const promoAlloc = promo.merchantAllocations.get(merchantId) ?? {
+        platformDiscountPaise: 0,
+        merchantDiscountPaise: 0,
+        totalDiscountPaise: 0,
+      };
+      // Merchant-funded discount reduces commissionable subtotal; platform-funded discount does not reduce merchant earnings
+      const commissionEligiblePaise = Math.max(
+        0,
+        group.subtotalPaise - promoAlloc.merchantDiscountPaise,
+      );
       const commission = calculateCommissionPaise(
-        group.subtotalPaise,
+        commissionEligiblePaise,
         group.merchant.commissionBps,
       );
       const merchantOrderNumber = `${orderNumber}-M${suborderIndex}`;
@@ -236,7 +291,9 @@ export async function submitCheckout(
           merchantId,
           merchantOrderNumber,
           subtotalPaise: group.subtotalPaise,
-          discountPaise: 0,
+          discountPaise: promoAlloc.totalDiscountPaise,
+          platformDiscountPaise: promoAlloc.platformDiscountPaise,
+          merchantDiscountPaise: promoAlloc.merchantDiscountPaise,
           shippingPaise: 0,
           taxPaise: 0,
           commissionRateBps: commission.commissionRateBps,
@@ -270,6 +327,10 @@ export async function submitCheckout(
     return {
       orderId: createdOrder.id,
       orderNumber: createdOrder.orderNumber,
+      subtotalPaise: createdOrder.subtotalPaise,
+      discountPaise: createdOrder.discountPaise,
+      platformDiscountPaise: createdOrder.platformDiscountPaise,
+      merchantDiscountPaise: createdOrder.merchantDiscountPaise,
       totalPaise: createdOrder.totalPaise,
       status: createdOrder.status,
       paymentStatus: createdOrder.paymentStatus,

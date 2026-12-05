@@ -158,11 +158,13 @@ export async function recordPaymentCaptureLedger(
     paymentAttemptId: string;
     orderId: string;
     totalPaise: number;
+    platformDiscountPaise?: number;
     currency?: string;
     allocations: AllocationLedgerInput[];
   },
 ): Promise<LedgerJournal> {
   const currency = input.currency ?? 'INR';
+  const platformDiscountPaise = input.platformDiscountPaise ?? 0;
 
   const clearingAcct = await ensureLedgerAccount(tx, {
     code: 'CUSTOMER_CLEARING',
@@ -178,13 +180,28 @@ export async function recordPaymentCaptureLedger(
     currency,
   });
 
-  const lines: JournalLineInput[] = [
-    {
+  const lines: JournalLineInput[] = [];
+  if (input.totalPaise > 0) {
+    lines.push({
       accountId: clearingAcct.id,
       direction: 'DEBIT',
       amountPaise: input.totalPaise,
-    },
-  ];
+    });
+  }
+
+  if (platformDiscountPaise > 0) {
+    const promoExpenseAcct = await ensureLedgerAccount(tx, {
+      code: 'PLATFORM_PROMOTION_EXPENSE',
+      name: 'Platform Funded Promotion Expense',
+      accountType: 'EXPENSE',
+      currency,
+    });
+    lines.push({
+      accountId: promoExpenseAcct.id,
+      direction: 'DEBIT',
+      amountPaise: platformDiscountPaise,
+    });
+  }
 
   for (const alloc of input.allocations) {
     if (alloc.merchantPayablePaise > 0) {

@@ -84,9 +84,10 @@ export async function reconcileOrderPayments(
 
   const discrepancies: string[] = [];
   if (order.paymentStatus === 'paid') {
-    if (allocatedGrossPaise !== order.totalPaise) {
+    const expectedGrossWithPlatformPromo = order.totalPaise + order.platformDiscountPaise;
+    if (allocatedGrossPaise !== expectedGrossWithPlatformPromo) {
       discrepancies.push(
-        `Allocated gross (${allocatedGrossPaise}) !== order total (${order.totalPaise})`,
+        `Allocated gross (${allocatedGrossPaise}) !== order total + platform promo (${expectedGrossWithPlatformPromo})`,
       );
     }
     if (allocatedCommissionPaise + allocatedMerchantPayablePaise !== allocatedGrossPaise) {
@@ -95,8 +96,10 @@ export async function reconcileOrderPayments(
     if (ledgerDebitsPaise !== ledgerCreditsPaise) {
       discrepancies.push(`Ledger unbalanced: debits=${ledgerDebitsPaise}, credits=${ledgerCreditsPaise}`);
     }
-    if (ledgerDebitsPaise !== order.totalPaise) {
-      discrepancies.push(`Ledger debits (${ledgerDebitsPaise}) !== order total (${order.totalPaise})`);
+    if (ledgerDebitsPaise !== expectedGrossWithPlatformPromo) {
+      discrepancies.push(
+        `Ledger debits (${ledgerDebitsPaise}) !== expected total (${expectedGrossWithPlatformPromo})`,
+      );
     }
   }
 

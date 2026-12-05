@@ -1,3 +1,4 @@
+import { releaseCouponRedemptionsTx } from '@ecommerce/promotions';
 import {
   type Database,
   and,
@@ -177,6 +178,8 @@ export async function releaseOrderReservations(
       referenceId: orderId,
     });
   }
+
+  await releaseCouponRedemptionsTx(tx, orderId);
 }
 
 /**
