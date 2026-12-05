@@ -59,3 +59,20 @@ dd1d7c7 — feat(payments): add payment adapters, webhook processor, reconciliat
 
   
 48fa396 — feat(web): add payment APIs, webhooks, and admin/merchant ledger views (apps/web/, commits.md)
+
+0ac8a04 — chore(config): add support and grievance officer env config (packages/config/src/index.ts, packages/auth/src/__tests__/auth.test.ts, limitations.md)
+
+  
+9b9c889 — feat(db): add promotions, reviews, notifications, and support schemas (packages/db/, pnpm-lock.yaml)
+
+  
+604c0ab — feat(promotions): add coupons package and integrate with checkout and ledger (packages/promotions/, packages/commerce/, packages/ledger/, packages/payments/)
+
+  
+dd30b99 — feat(reviews): add verified product reviews and moderation package (packages/reviews/)
+
+  
+78dc7c6 — feat(ops): add notifications outbox and customer support packages (packages/notifications/, packages/support/)
+
+  
+aac2b68 — feat(web): add Phase 6 APIs, customer/merchant/admin UI, and not-found page (apps/web/)
