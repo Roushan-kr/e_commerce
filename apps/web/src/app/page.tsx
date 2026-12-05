@@ -1,3 +1,4 @@
+import { formatInrFromPaise } from '@/lib/money';
 import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import {
@@ -6,14 +7,10 @@ import {
   resolveTenantByHost,
 } from '@ecommerce/tenancy';
 import { headers } from 'next/headers';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
-
-function formatInrFromPaise(paise: number): string {
-  const rupees = (paise / 100).toFixed(2);
-  return `₹${rupees}`;
-}
 
 export default async function HomePage() {
   const headerList = await headers();
@@ -40,9 +37,12 @@ export default async function HomePage() {
             Independent Merchant Storefront
           </p>
           <h1 className="mt-1 text-3xl font-bold">{tenant.merchant.name}</h1>
-          <p className="mt-2 text-sm opacity-90">
-            Hostname: <code>{tenant.hostname}</code> · Tenant ID:{' '}
-            <code>{tenant.merchant.id}</code>
+          {tenant.merchant.description && (
+            <p className="mt-2 text-sm opacity-95">{tenant.merchant.description}</p>
+          )}
+          <p className="mt-2 text-xs opacity-85">
+            Hostname: <code>{tenant.hostname}</code>
+            {tenant.merchant.contactEmail ? ` · Contact: ${tenant.merchant.contactEmail}` : ''}
           </p>
         </header>
 
@@ -53,18 +53,33 @@ export default async function HomePage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {items.map((item) => (
-                <article
+                <Link
                   key={item.id}
-                  className="rounded-lg border border-neutral-200 bg-white p-5 shadow-xs"
+                  href={`/products/${item.slug}`}
+                  className="block rounded-lg border border-neutral-200 bg-white p-5 shadow-xs transition hover:border-neutral-400"
                 >
+                  {item.images[0] && (
+                    <img
+                      src={item.images[0]}
+                      alt={item.title}
+                      className="mb-3 h-40 w-full rounded object-cover"
+                    />
+                  )}
                   <h3 className="text-lg font-semibold">{item.title}</h3>
                   {item.description && (
-                    <p className="mt-1 text-sm text-neutral-600">{item.description}</p>
+                    <p className="mt-1 line-clamp-2 text-sm text-neutral-600">{item.description}</p>
                   )}
-                  <p className="mt-4 text-base font-bold text-neutral-900">
-                    {formatInrFromPaise(item.pricePaise)}
-                  </p>
-                </article>
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <span className="text-base font-bold text-neutral-900">
+                      {formatInrFromPaise(item.pricePaise)}
+                    </span>
+                    {item.compareAtPricePaise != null && item.compareAtPricePaise > item.pricePaise && (
+                      <span className="text-xs text-neutral-400 line-through">
+                        {formatInrFromPaise(item.compareAtPricePaise)}
+                      </span>
+                    )}
+                  </div>
+                </Link>
               ))}
             </div>
           )}
@@ -73,19 +88,34 @@ export default async function HomePage() {
     );
   }
 
-  // Central Marketplace mode
   const marketplaceItems = await getMarketplaceProducts(db);
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 rounded-xl border border-neutral-200 bg-white p-6 shadow-xs">
-        <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
-          Central Marketplace
-        </p>
-        <h1 className="mt-1 text-3xl font-bold">{env.APP_NAME}</h1>
-        <p className="mt-2 text-sm text-neutral-600">
-          Showing products from all approved merchants. Host: <code>{tenant.hostname}</code>
-        </p>
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-xs">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+            Central Marketplace
+          </p>
+          <h1 className="mt-1 text-3xl font-bold">{env.APP_NAME}</h1>
+          <p className="mt-2 text-sm text-neutral-600">
+            Showing active products from approved merchants. Host: <code>{tenant.hostname}</code>
+          </p>
+        </div>
+        <div className="flex gap-2 text-sm">
+          <Link
+            href="/dashboard/login"
+            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
+          >
+            Merchant Login
+          </Link>
+          <Link
+            href="/admin/login"
+            className="rounded-lg bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-800"
+          >
+            Admin Login
+          </Link>
+        </div>
       </header>
 
       <section>
@@ -94,9 +124,10 @@ export default async function HomePage() {
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           {marketplaceItems.map(({ product, merchant }) => (
-            <article
+            <Link
               key={product.id}
-              className="rounded-lg border border-neutral-200 bg-white p-5 shadow-xs"
+              href={`/products/${product.slug}`}
+              className="block rounded-lg border border-neutral-200 bg-white p-5 shadow-xs transition hover:border-neutral-400"
             >
               <div className="flex items-center justify-between gap-2">
                 <span
@@ -107,14 +138,29 @@ export default async function HomePage() {
                 </span>
                 <span className="text-xs text-neutral-500">{merchant.slug}</span>
               </div>
+              {product.images[0] && (
+                <img
+                  src={product.images[0]}
+                  alt={product.title}
+                  className="mt-3 h-40 w-full rounded object-cover"
+                />
+              )}
               <h3 className="mt-3 text-lg font-semibold">{product.title}</h3>
               {product.description && (
-                <p className="mt-1 text-sm text-neutral-600">{product.description}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-neutral-600">{product.description}</p>
               )}
-              <p className="mt-4 text-base font-bold text-neutral-900">
-                {formatInrFromPaise(product.pricePaise)}
-              </p>
-            </article>
+              <div className="mt-4 flex items-baseline gap-2">
+                <span className="text-base font-bold text-neutral-900">
+                  {formatInrFromPaise(product.pricePaise)}
+                </span>
+                {product.compareAtPricePaise != null &&
+                  product.compareAtPricePaise > product.pricePaise && (
+                    <span className="text-xs text-neutral-400 line-through">
+                      {formatInrFromPaise(product.compareAtPricePaise)}
+                    </span>
+                  )}
+              </div>
+            </Link>
           ))}
         </div>
       </section>
