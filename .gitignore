@@ -34,3 +34,5 @@ Thumbs.db
 # Local database / storage dumps
 *.sql.gz
 *.dump
+
+.tax-pdfs

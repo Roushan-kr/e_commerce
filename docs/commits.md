@@ -89,3 +89,15 @@ bb532ca — feat(web): add Phase 7 tax/invoicing APIs, admin/merchant tax UI, an
 90a36d2 — fix(bundling): use extensionless exports in config and ledger for Next.js (2 files)
 
 59075d6 — feat(ui): define e-commerce design system tokens and documentation (3 files)
+
+5ac3f6f — feat(ui): update root layout, light theme tokens, and console shell (apps/web/)
+
+782434f — feat(admin): redesign platform admin console pages (apps/web/src/app/admin/)
+
+cb624ac — feat(dashboard): redesign merchant workspace pages (apps/web/src/app/dashboard/)
+
+1946c91 — feat(storefront): redesign marketplace, cart, checkout, and account pages (apps/web/)
+
+5bd2458 — docs(repo): update commit log documentation (docs/commits.md)
+
+b15d523 — update env (.env.example)
