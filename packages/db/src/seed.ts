@@ -6,6 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import {
   createDb,
   merchantDomains,
+  merchantPickupAddresses,
   merchantUsers,
   merchants,
   products,
@@ -65,6 +66,14 @@ async function upsertMerchantWithDomainAndProducts(
     brandPrimaryColor: string;
     contactEmail: string;
     isVerifiedDomain: boolean;
+    pickupAddress?: {
+      contactName: string;
+      contactPhone: string;
+      addressLine1: string;
+      city: string;
+      state: string;
+      postalCode: string;
+    };
     owner?: { email: string; name: string; password: string };
     items: Array<{
       title: string;
@@ -113,6 +122,28 @@ async function upsertMerchantWithDomainAndProducts(
       isVerified: input.isVerifiedDomain,
     })
     .onConflictDoNothing({ target: merchantDomains.hostname });
+
+  if (input.pickupAddress) {
+    const existingAddr = await db
+      .select()
+      .from(merchantPickupAddresses)
+      .where(eq(merchantPickupAddresses.merchantId, merchantId))
+      .limit(1);
+
+    if (existingAddr.length === 0) {
+      await db.insert(merchantPickupAddresses).values({
+        merchantId,
+        contactName: input.pickupAddress.contactName,
+        contactPhone: input.pickupAddress.contactPhone,
+        addressLine1: input.pickupAddress.addressLine1,
+        city: input.pickupAddress.city,
+        state: input.pickupAddress.state,
+        postalCode: input.pickupAddress.postalCode,
+        countryCode: 'IN',
+        isDefault: true,
+      });
+    }
+  }
 
   if (input.owner) {
     const ownerUser = await upsertUser(db, {
@@ -196,6 +227,14 @@ async function main() {
     brandPrimaryColor: '#0f766e',
     contactEmail: 'owner1@merchant1.local',
     isVerifiedDomain: true,
+    pickupAddress: {
+      contactName: 'Merchant One Warehouse',
+      contactPhone: '9800000001',
+      addressLine1: 'Plot 12, Electronic City Phase 1',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      postalCode: '560100',
+    },
     owner: {
       email: 'owner1@merchant1.local',
       name: 'Merchant One Owner',
@@ -229,6 +268,14 @@ async function main() {
     brandPrimaryColor: '#7c2d12',
     contactEmail: 'owner2@merchant2.local',
     isVerifiedDomain: true,
+    pickupAddress: {
+      contactName: 'Merchant Two Hub',
+      contactPhone: '9800000002',
+      addressLine1: 'Unit 5, Lower Parel Industrial Estate',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400013',
+    },
     owner: {
       email: 'owner2@merchant2.local',
       name: 'Merchant Two Owner',
@@ -250,6 +297,39 @@ async function main() {
         description: 'Breathable pure linen button-down shirt.',
         pricePaise: 219900,
         stockQuantity: 15,
+      },
+    ],
+  });
+
+  await upsertMerchantWithDomainAndProducts(db, {
+    name: 'Merchant Three Home',
+    slug: 'merchant3',
+    status: 'APPROVED',
+    commissionBps: 1500,
+    brandPrimaryColor: '#1d4ed8',
+    contactEmail: 'owner3@merchant3.local',
+    isVerifiedDomain: true,
+    pickupAddress: {
+      contactName: 'Merchant Three Dispatch',
+      contactPhone: '9800000003',
+      addressLine1: 'Sector 18, Udyog Vihar',
+      city: 'Gurugram',
+      state: 'Haryana',
+      postalCode: '122015',
+    },
+    owner: {
+      email: 'owner3@merchant3.local',
+      name: 'Merchant Three Owner',
+      password: 'Merchant3!12345',
+    },
+    items: [
+      {
+        title: 'Ceramic Pour-Over Kettle',
+        slug: 'ceramic-pour-over-kettle',
+        sku: 'M3-KTL-001',
+        description: 'Gooseneck kettle for precision coffee brewing.',
+        pricePaise: 189900,
+        stockQuantity: 30,
       },
     ],
   });

@@ -4,7 +4,7 @@ import postgres from 'postgres';
 import * as schema from './schema/index';
 
 export * from './schema/index';
-export { and, count, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+export { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 export type Database = ReturnType<typeof createDb>;
 
