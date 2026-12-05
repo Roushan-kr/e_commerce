@@ -1,11 +1,59 @@
 import path from 'node:path';
+import { argon2id } from '@noble/hashes/argon2';
+import { randomBytes } from '@noble/hashes/utils';
 import dotenv from 'dotenv';
-import { eq } from 'drizzle-orm';
-import { createDb, merchantDomains, merchants, products } from './index';
+import { and, eq } from 'drizzle-orm';
+import {
+  createDb,
+  merchantDomains,
+  merchantUsers,
+  merchants,
+  products,
+  users,
+} from './index';
 
 dotenv.config({ path: path.resolve(import.meta.dirname, '../../../.env') });
 
+if (process.env.NODE_ENV === 'production') {
+  throw new Error('Development seed script must never run in production.');
+}
+
 const ROOT_HOSTNAME = (process.env.ROOT_DOMAIN ?? 'localhost:3000').split(':')[0]!.toLowerCase();
+
+function hashDevPassword(password: string): string {
+  const salt = randomBytes(16);
+  const hash = argon2id(password, salt, { t: 2, m: 19456, p: 1, dkLen: 32 });
+  return `$argon2id$v=19$m=19456,t=2,p=1$${Buffer.from(salt).toString('base64')}$${Buffer.from(hash).toString('base64')}`;
+}
+
+async function upsertUser(
+  db: ReturnType<typeof createDb>,
+  input: {
+    email: string;
+    name: string;
+    password: string;
+    platformRole: 'PLATFORM_OWNER' | 'CUSTOMER' | 'NONE';
+  },
+) {
+  const existing = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
+  if (existing[0]) {
+    return existing[0];
+  }
+  const [inserted] = await db
+    .insert(users)
+    .values({
+      email: input.email,
+      name: input.name,
+      passwordHash: hashDevPassword(input.password),
+      platformRole: input.platformRole,
+      isActive: true,
+    })
+    .returning();
+  if (!inserted) {
+    throw new Error(`Failed to insert user ${input.email}`);
+  }
+  return inserted;
+}
 
 async function upsertMerchantWithDomainAndProducts(
   db: ReturnType<typeof createDb>,
@@ -15,8 +63,17 @@ async function upsertMerchantWithDomainAndProducts(
     status: 'APPROVED' | 'UNDER_REVIEW';
     commissionBps: number;
     brandPrimaryColor: string;
+    contactEmail: string;
     isVerifiedDomain: boolean;
-    items: Array<{ title: string; slug: string; description: string; pricePaise: number }>;
+    owner?: { email: string; name: string; password: string };
+    items: Array<{
+      title: string;
+      slug: string;
+      sku: string;
+      description: string;
+      pricePaise: number;
+      stockQuantity: number;
+    }>;
   },
 ) {
   const existing = await db
@@ -37,6 +94,7 @@ async function upsertMerchantWithDomainAndProducts(
         status: input.status,
         commissionBps: input.commissionBps,
         brandPrimaryColor: input.brandPrimaryColor,
+        contactEmail: input.contactEmail,
       })
       .returning();
     if (!inserted) {
@@ -56,19 +114,56 @@ async function upsertMerchantWithDomainAndProducts(
     })
     .onConflictDoNothing({ target: merchantDomains.hostname });
 
-  for (const item of input.items) {
+  if (input.owner) {
+    const ownerUser = await upsertUser(db, {
+      email: input.owner.email,
+      name: input.owner.name,
+      password: input.owner.password,
+      platformRole: 'NONE',
+    });
+
     await db
-      .insert(products)
+      .insert(merchantUsers)
       .values({
+        merchantId,
+        userId: ownerUser.id,
+        role: 'MERCHANT_OWNER',
+      })
+      .onConflictDoNothing({ target: [merchantUsers.merchantId, merchantUsers.userId] });
+  }
+
+  for (const item of input.items) {
+    const existingProduct = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.merchantId, merchantId), eq(products.slug, item.slug)))
+      .limit(1);
+
+    if (existingProduct[0]) {
+      await db
+        .update(products)
+        .set({
+          sku: item.sku,
+          stockQuantity: item.stockQuantity,
+          status: 'active',
+          isActive: true,
+        })
+        .where(eq(products.id, existingProduct[0].id));
+    } else {
+      await db.insert(products).values({
         merchantId,
         title: item.title,
         slug: item.slug,
+        sku: item.sku,
         description: item.description,
         pricePaise: item.pricePaise,
+        stockQuantity: item.stockQuantity,
+        status: 'active',
+        images: [],
         currency: 'INR',
         isActive: true,
-      })
-      .onConflictDoNothing({ target: [products.merchantId, products.slug] });
+      });
+    }
   }
 }
 
@@ -77,7 +172,21 @@ async function main() {
     process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:55432/ecommerce_dev',
   );
 
-  console.log('Seeding development merchants and products...');
+  console.log('Seeding development users, merchants, and products...');
+
+  await upsertUser(db, {
+    email: 'admin@example.com',
+    name: 'Platform Owner (Dev)',
+    password: 'DevAdmin!12345',
+    platformRole: 'PLATFORM_OWNER',
+  });
+
+  await upsertUser(db, {
+    email: 'customer@example.com',
+    name: 'Demo Customer',
+    password: 'Customer!12345',
+    platformRole: 'CUSTOMER',
+  });
 
   await upsertMerchantWithDomainAndProducts(db, {
     name: 'Merchant One Electronics',
@@ -85,19 +194,29 @@ async function main() {
     status: 'APPROVED',
     commissionBps: 1000,
     brandPrimaryColor: '#0f766e',
+    contactEmail: 'owner1@merchant1.local',
     isVerifiedDomain: true,
+    owner: {
+      email: 'owner1@merchant1.local',
+      name: 'Merchant One Owner',
+      password: 'Merchant1!12345',
+    },
     items: [
       {
         title: 'Wireless Mechanical Keyboard',
         slug: 'wireless-mechanical-keyboard',
+        sku: 'M1-KB-001',
         description: 'Compact 75% mechanical keyboard with hot-swappable switches.',
         pricePaise: 499900,
+        stockQuantity: 25,
       },
       {
         title: 'USB-C GaN Charger 65W',
         slug: 'usbc-gan-charger-65w',
+        sku: 'M1-CHG-065',
         description: 'Fast dual-port charger for laptops and phones.',
         pricePaise: 249900,
+        stockQuantity: 40,
       },
     ],
   });
@@ -108,19 +227,29 @@ async function main() {
     status: 'APPROVED',
     commissionBps: 1200,
     brandPrimaryColor: '#7c2d12',
+    contactEmail: 'owner2@merchant2.local',
     isVerifiedDomain: true,
+    owner: {
+      email: 'owner2@merchant2.local',
+      name: 'Merchant Two Owner',
+      password: 'Merchant2!12345',
+    },
     items: [
       {
         title: 'Organic Cotton Oversized Tee',
         slug: 'organic-cotton-oversized-tee',
+        sku: 'M2-TEE-001',
         description: '240 GSM combed cotton t-shirt.',
         pricePaise: 129900,
+        stockQuantity: 50,
       },
       {
         title: 'Linen Summer Shirt',
         slug: 'linen-summer-shirt',
+        sku: 'M2-SHIRT-002',
         description: 'Breathable pure linen button-down shirt.',
         pricePaise: 219900,
+        stockQuantity: 15,
       },
     ],
   });
@@ -132,13 +261,16 @@ async function main() {
     status: 'UNDER_REVIEW',
     commissionBps: 1000,
     brandPrimaryColor: '#374151',
+    contactEmail: 'pending@pendingstore.local',
     isVerifiedDomain: true,
     items: [
       {
         title: 'Unpublished Draft Item',
         slug: 'unpublished-draft-item',
+        sku: 'PEND-001',
         description: 'Should never be visible on any storefront.',
         pricePaise: 99900,
+        stockQuantity: 10,
       },
     ],
   });

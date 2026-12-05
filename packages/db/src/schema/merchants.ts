@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -22,6 +23,8 @@ export const merchantStatusEnum = pgEnum('merchant_status', [
   'TERMINATED',
 ]);
 
+export const productStatusEnum = pgEnum('product_status', ['draft', 'active', 'archived']);
+
 export const merchants = pgTable(
   'merchants',
   {
@@ -32,6 +35,9 @@ export const merchants = pgTable(
     /** Commission rate in basis points (e.g. 1000 = 10.00%). Stored as integer. */
     commissionBps: integer('commission_bps').notNull().default(1000),
     brandPrimaryColor: text('brand_primary_color').notNull().default('#111827'),
+    contactEmail: text('contact_email'),
+    contactPhone: text('contact_phone'),
+    description: text('description'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -66,9 +72,14 @@ export const products = pgTable(
       .references(() => merchants.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     slug: text('slug').notNull(),
+    sku: text('sku'),
     description: text('description'),
     /** Monetary price in integer paise (INR * 100). Never use floating point. */
     pricePaise: integer('price_paise').notNull(),
+    compareAtPricePaise: integer('compare_at_price_paise'),
+    stockQuantity: integer('stock_quantity').notNull().default(0),
+    status: productStatusEnum('status').notNull().default('active'),
+    images: jsonb('images').$type<string[]>().notNull().default([]),
     currency: text('currency').notNull().default('INR'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -76,7 +87,9 @@ export const products = pgTable(
   },
   (table) => [
     uniqueIndex('products_merchant_slug_unique').on(table.merchantId, table.slug),
+    uniqueIndex('products_merchant_sku_unique').on(table.merchantId, table.sku),
     index('products_merchant_id_idx').on(table.merchantId),
+    index('products_merchant_status_idx').on(table.merchantId, table.status),
   ],
 );
 
@@ -86,3 +99,4 @@ export type MerchantDomain = typeof merchantDomains.$inferSelect;
 export type NewMerchantDomain = typeof merchantDomains.$inferInsert;
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
+export type ProductStatus = (typeof productStatusEnum.enumValues)[number];

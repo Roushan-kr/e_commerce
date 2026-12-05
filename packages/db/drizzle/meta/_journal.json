@@ -8,6 +8,13 @@
       "when": 1796452414998,
       "tag": "0000_kind_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796453261653,
+      "tag": "0001_purple_polaris",
+      "breakpoints": true
     }
   ]
 }
