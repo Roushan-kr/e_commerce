@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Framework outputs
+.next/
+.open-next/
+.wrangler/
+dist/
+build/
+out/
+
+# Environment & Secrets
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+*.pem
+*.key
+
+# Testing & Coverage
+coverage/
+playwright-report/
+test-results/
+
+# Logs & Temporary files
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local database / storage dumps
+*.sql.gz
+*.dump
