@@ -7,9 +7,12 @@ import {
   createDb,
   merchantDomains,
   merchantPickupAddresses,
+  merchantTaxProfiles,
   merchantUsers,
   merchants,
+  platformTaxProfiles,
   products,
+  taxClassifications,
   users,
 } from './index';
 
@@ -355,8 +358,145 @@ async function main() {
     ],
   });
 
+  await seedTaxDefaults(db);
+
   console.log('Seed completed.');
   process.exit(0);
+}
+
+async function seedTaxDefaults(db: ReturnType<typeof createDb>) {
+  const [existingPlatform] = await db.select().from(platformTaxProfiles).limit(1);
+  if (!existingPlatform) {
+    await db.insert(platformTaxProfiles).values({
+      legalName: 'Marketplace Commerce Pvt Ltd',
+      gstin: '29AABCM1234A1Z5',
+      pan: 'AABCM1234A',
+      addressLine1: '100 MG Road, Indiranagar',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      stateCode: '29',
+      postalCode: '560038',
+      invoicePrefix: 'PLAT-',
+      commissionSacCode: '998599',
+      commissionGstRateBps: 1800,
+      tcsRateBps: 50,
+      tdsRateBps: 100,
+      tdsThresholdPaise: 50_000_000,
+    });
+  }
+
+  const classifications = [
+    {
+      code: 'GST_18',
+      name: 'Standard Electronics & General (18%)',
+      hsnSacCode: '8517',
+      gstRateBps: 1800,
+      isExempt: false,
+      isZeroRated: false,
+      pricingMode: 'exclusive' as const,
+    },
+    {
+      code: 'GST_12',
+      name: 'Apparel & Accessories (12%)',
+      hsnSacCode: '6203',
+      gstRateBps: 1200,
+      isExempt: false,
+      isZeroRated: false,
+      pricingMode: 'exclusive' as const,
+    },
+    {
+      code: 'GST_5',
+      name: 'Essential Foods & Books (5%)',
+      hsnSacCode: '0902',
+      gstRateBps: 500,
+      isExempt: false,
+      isZeroRated: false,
+      pricingMode: 'exclusive' as const,
+    },
+    {
+      code: 'EXEMPT',
+      name: 'Exempt Goods (0%)',
+      hsnSacCode: '1001',
+      gstRateBps: 0,
+      isExempt: true,
+      isZeroRated: false,
+      pricingMode: 'exclusive' as const,
+    },
+  ];
+
+  for (const cls of classifications) {
+    await db
+      .insert(taxClassifications)
+      .values(cls)
+      .onConflictDoNothing({ target: taxClassifications.code });
+  }
+
+  const merchantTaxSeeds = [
+    {
+      slug: 'merchant1',
+      legalBusinessName: 'Merchant One Electronics LLP',
+      gstin: '29AABCM1111A1Z1',
+      pan: 'AABCM1111A',
+      addressLine1: '42 Outer Ring Road, Bellandur',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      stateCode: '29',
+      postalCode: '560103',
+      invoicePrefix: 'M1-',
+    },
+    {
+      slug: 'merchant2',
+      legalBusinessName: 'Merchant Two Apparel Pvt Ltd',
+      gstin: '27AABCM2222B1Z2',
+      pan: 'AABCM2222B',
+      addressLine1: 'Unit 5, Lower Parel Industrial Estate',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      stateCode: '27',
+      postalCode: '400013',
+      invoicePrefix: 'M2-',
+    },
+    {
+      slug: 'merchant3',
+      legalBusinessName: 'Merchant Three Home Goods Pvt Ltd',
+      gstin: '06AABCM3333C1Z3',
+      pan: 'AABCM3333C',
+      addressLine1: 'Sector 18, Udyog Vihar',
+      city: 'Gurugram',
+      state: 'Haryana',
+      stateCode: '06',
+      postalCode: '122015',
+      invoicePrefix: 'M3-',
+    },
+  ];
+
+  for (const seed of merchantTaxSeeds) {
+    const [m] = await db
+      .select({ id: merchants.id })
+      .from(merchants)
+      .where(eq(merchants.slug, seed.slug))
+      .limit(1);
+    if (!m) continue;
+
+    await db
+      .insert(merchantTaxProfiles)
+      .values({
+        merchantId: m.id,
+        legalBusinessName: seed.legalBusinessName,
+        gstin: seed.gstin,
+        pan: seed.pan,
+        addressLine1: seed.addressLine1,
+        city: seed.city,
+        state: seed.state,
+        stateCode: seed.stateCode,
+        postalCode: seed.postalCode,
+        registrationType: 'regular',
+        gstRegistrationStatus: 'active',
+        invoicePrefix: seed.invoicePrefix,
+        verificationStatus: 'verified',
+      })
+      .onConflictDoNothing({ target: merchantTaxProfiles.merchantId });
+  }
 }
 
 main().catch((err) => {

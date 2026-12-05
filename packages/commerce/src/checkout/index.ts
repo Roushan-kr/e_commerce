@@ -6,12 +6,20 @@ import {
   carts,
   desc,
   eq,
+  inArray,
   merchantOrders,
+  merchantTaxProfiles,
   merchants,
   orderItems,
   orders,
   products,
+  taxClassifications,
 } from '@ecommerce/db';
+import {
+  calculateSuborderTax,
+  normalizeStateCode,
+  type SuborderTaxResult,
+} from '@ecommerce/tax';
 import { type CartIdentity } from '../cart';
 import { calculateCommissionPaise } from '../commission';
 import { CommerceError } from '../errors';
@@ -210,10 +218,128 @@ export async function submitCheckout(
       throw err;
     });
 
-    const finalTotalPaise = Math.max(0, parentSubtotalPaise - promo.totalDiscountPaise);
+    const merchantIds = Array.from(groups.keys());
+    const taxProfileRows =
+      merchantIds.length > 0
+        ? await tx
+            .select()
+            .from(merchantTaxProfiles)
+            .where(inArray(merchantTaxProfiles.merchantId, merchantIds))
+        : [];
+    const taxProfileByMerchant = new Map(taxProfileRows.map((p) => [p.merchantId, p]));
+
+    const classificationIds = Array.from(
+      new Set(
+        rows
+          .map((r) => r.product.taxClassificationId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const classificationRows =
+      classificationIds.length > 0
+        ? await tx
+            .select()
+            .from(taxClassifications)
+            .where(inArray(taxClassifications.id, classificationIds))
+        : [];
+    const classificationById = new Map(classificationRows.map((c) => [c.id, c]));
+
+    let customerStateCode = '29';
+    try {
+      customerStateCode = normalizeStateCode(input.shippingAddress.state);
+    } catch (err) {
+      if (classificationIds.length > 0) {
+        throw new CommerceError(
+          'VALIDATION_ERROR',
+          400,
+          err instanceof Error ? err.message : 'Invalid shipping state for GST calculation',
+        );
+      }
+    }
+
+    const suborderTaxByMerchant = new Map<
+      string,
+      { taxResult: SuborderTaxResult; maxRuleVersion: number }
+    >();
+    let parentTaxableAmountPaise = 0;
+    let parentCgstPaise = 0;
+    let parentSgstPaise = 0;
+    let parentIgstPaise = 0;
+    let parentTaxPaise = 0;
+    let parentCustomerPayableTaxPaise = 0;
+
+    for (const [merchantId, group] of groups.entries()) {
+      const promoAlloc = promo.merchantAllocations.get(merchantId) ?? {
+        platformDiscountPaise: 0,
+        merchantDiscountPaise: 0,
+        totalDiscountPaise: 0,
+      };
+      const merchantTaxProfile = taxProfileByMerchant.get(merchantId);
+      const sellerStateCode = merchantTaxProfile?.stateCode ?? '29';
+
+      let remainingDiscount = promoAlloc.totalDiscountPaise;
+      let maxRuleVersion = 1;
+      const taxLines = group.items.map((item, idx) => {
+        const cls = item.product.taxClassificationId
+          ? classificationById.get(item.product.taxClassificationId)
+          : undefined;
+        if (cls && cls.version > maxRuleVersion) {
+          maxRuleVersion = cls.version;
+        }
+        let itemDiscount = 0;
+        if (promoAlloc.totalDiscountPaise > 0 && group.subtotalPaise > 0) {
+          if (idx === group.items.length - 1) {
+            itemDiscount = Math.min(remainingDiscount, item.lineTotalPaise);
+          } else {
+            itemDiscount = Math.min(
+              Math.floor((promoAlloc.totalDiscountPaise * item.lineTotalPaise) / group.subtotalPaise),
+              item.lineTotalPaise,
+            );
+            remainingDiscount -= itemDiscount;
+          }
+        }
+        return {
+          itemKey: item.product.id,
+          description: item.product.title,
+          quantity: item.quantity,
+          unitPricePaise: item.product.pricePaise,
+          discountPaise: itemDiscount,
+          hsnSacCode: item.product.hsnSacCode ?? cls?.hsnSacCode ?? '999999',
+          taxClassificationCode: cls?.code ?? 'UNCLASSIFIED',
+          gstRateBps: cls?.gstRateBps ?? 0,
+          pricingMode: (item.product.taxPricingMode ?? cls?.pricingMode ?? 'exclusive') as
+            | 'exclusive'
+            | 'inclusive',
+          isExempt: cls?.isExempt ?? false,
+          isZeroRated: cls?.isZeroRated ?? false,
+        };
+      });
+
+      const taxResult = calculateSuborderTax({
+        merchantId,
+        sellerStateCode,
+        customerStateCode,
+        registrationType: merchantTaxProfile?.registrationType ?? 'regular',
+        lines: taxLines,
+      });
+
+      suborderTaxByMerchant.set(merchantId, { taxResult, maxRuleVersion });
+      parentTaxableAmountPaise += taxResult.taxableAmountPaise;
+      parentCgstPaise += taxResult.cgstPaise;
+      parentSgstPaise += taxResult.sgstPaise;
+      parentIgstPaise += taxResult.igstPaise;
+      parentTaxPaise += taxResult.totalTaxPaise;
+      parentCustomerPayableTaxPaise += taxResult.customerPayableTaxPaise;
+    }
+
+    const finalTotalPaise = Math.max(
+      0,
+      parentSubtotalPaise - promo.totalDiscountPaise + parentCustomerPayableTaxPaise,
+    );
     const reservationMinutes = input.reservationMinutes ?? DEFAULT_RESERVATION_MINUTES;
     const reservationExpiresAt = new Date(Date.now() + reservationMinutes * 60 * 1000);
     const orderNumber = generateOrderNumber('ORD');
+    const taxCalculatedAt = new Date();
 
     const [createdOrder] = await tx
       .insert(orders)
@@ -228,7 +354,12 @@ export async function submitCheckout(
         platformDiscountPaise: promo.platformDiscountPaise,
         merchantDiscountPaise: promo.merchantDiscountPaise,
         shippingPaise: 0,
-        taxPaise: 0,
+        taxableAmountPaise: parentTaxableAmountPaise,
+        cgstPaise: parentCgstPaise,
+        sgstPaise: parentSgstPaise,
+        igstPaise: parentIgstPaise,
+        taxPaise: parentTaxPaise,
+        placeOfSupplyStateCode: customerStateCode,
         totalPaise: finalTotalPaise,
         currency: 'INR',
         status: 'pending_payment',
@@ -284,6 +415,9 @@ export async function submitCheckout(
       const merchantOrderNumber = `${orderNumber}-M${suborderIndex}`;
       suborderIndex += 1;
 
+      const subTaxEntry = suborderTaxByMerchant.get(merchantId)!;
+      const subTax = subTaxEntry.taxResult;
+
       const [createdSuborder] = await tx
         .insert(merchantOrders)
         .values({
@@ -295,10 +429,18 @@ export async function submitCheckout(
           platformDiscountPaise: promoAlloc.platformDiscountPaise,
           merchantDiscountPaise: promoAlloc.merchantDiscountPaise,
           shippingPaise: 0,
-          taxPaise: 0,
+          taxableAmountPaise: subTax.taxableAmountPaise,
+          cgstPaise: subTax.cgstPaise,
+          sgstPaise: subTax.sgstPaise,
+          igstPaise: subTax.igstPaise,
+          taxPaise: subTax.totalTaxPaise,
+          sellerStateCode: subTax.sellerStateCode,
+          placeOfSupplyStateCode: subTax.placeOfSupplyStateCode,
+          taxRuleVersion: subTaxEntry.maxRuleVersion,
+          taxCalculatedAt,
           commissionRateBps: commission.commissionRateBps,
           commissionPaise: commission.commissionPaise,
-          merchantAmountPaise: commission.merchantAmountPaise,
+          merchantAmountPaise: commission.merchantAmountPaise + subTax.customerPayableTaxPaise,
           status: 'pending',
         })
         .returning();
@@ -308,17 +450,31 @@ export async function submitCheckout(
       }
 
       await tx.insert(orderItems).values(
-        group.items.map((item) => ({
-          merchantOrderId: createdSuborder.id,
-          productId: item.product.id,
-          productName: item.product.title,
-          productSku: item.product.sku,
-          productSlug: item.product.slug,
-          unitPricePaise: item.product.pricePaise,
-          quantity: item.quantity,
-          lineTotalPaise: item.lineTotalPaise,
-          taxPaise: 0,
-        })),
+        group.items.map((item, idx) => {
+          const lineTax = subTax.lines[idx];
+          return {
+            merchantOrderId: createdSuborder.id,
+            productId: item.product.id,
+            productName: item.product.title,
+            productSku: item.product.sku,
+            productSlug: item.product.slug,
+            unitPricePaise: item.product.pricePaise,
+            quantity: item.quantity,
+            lineTotalPaise: item.lineTotalPaise,
+            hsnSacCode: lineTax?.hsnSacCode ?? null,
+            taxClassificationCode: lineTax?.taxClassificationCode ?? null,
+            taxRuleVersion: subTaxEntry.maxRuleVersion,
+            taxPricingMode: lineTax?.pricingMode ?? 'exclusive',
+            taxableAmountPaise: lineTax?.taxableAmountPaise ?? item.lineTotalPaise,
+            gstRateBps: lineTax?.gstRateBps ?? 0,
+            cgstPaise: lineTax?.cgstPaise ?? 0,
+            sgstPaise: lineTax?.sgstPaise ?? 0,
+            igstPaise: lineTax?.igstPaise ?? 0,
+            isExempt: lineTax?.isExempt ?? false,
+            isZeroRated: lineTax?.isZeroRated ?? false,
+            taxPaise: lineTax?.totalTaxPaise ?? 0,
+          };
+        }),
       );
     }
 

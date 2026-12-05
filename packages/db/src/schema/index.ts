@@ -5,3 +5,4 @@ export * from './payments';
 export * from './ledger';
 export * from './shipping';
 export * from './operations';
+export * from './tax';

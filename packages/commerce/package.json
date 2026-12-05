@@ -13,6 +13,7 @@
     "@ecommerce/config": "workspace:*",
     "@ecommerce/db": "workspace:*",
     "@ecommerce/promotions": "workspace:*",
+    "@ecommerce/tax": "workspace:*",
     "@noble/hashes": "^1.7.1",
     "zod": "^3.24.2"
   },
