@@ -23,7 +23,7 @@ export function StorefrontShell({
           <Link href="/" className="flex items-center gap-2.5">
             <div
               className="flex h-9 w-9 items-center justify-center rounded-lg text-white shadow-2xs"
-              style={{ backgroundColor: brandColor ?? '#18181b' }}
+              style={{ backgroundColor: brandColor ?? '#2874f0' }}
             >
               {isMerchantStorefront ? (
                 <Store className="h-4 w-4" />

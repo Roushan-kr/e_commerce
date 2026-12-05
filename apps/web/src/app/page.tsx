@@ -106,10 +106,10 @@ export default async function HomePage() {
 
   return (
     <StorefrontShell brandName={env.APP_NAME} cartCount={cart.itemCount}>
-      <section className="border-b border-border bg-card">
+      <section className="border-b border-blue-100 bg-gradient-to-br from-blue-50/90 via-card to-blue-50/40">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
           <div className="max-w-2xl">
-            <Badge variant="outline" className="mb-4">
+            <Badge variant="info" className="mb-4">
               Multi-Vendor Marketplace
             </Badge>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -126,29 +126,35 @@ export default async function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </a>
               </Button>
-              <Button variant="outline" asChild>
+              <Button variant="outline" asChild className="border-blue-200 bg-card/80 hover:bg-blue-50/60">
                 <Link href="/dashboard/login">Merchant Dashboard</Link>
               </Button>
             </div>
           </div>
 
-          <div className="mt-10 grid gap-4 border-t border-border pt-8 text-sm sm:grid-cols-3">
+          <div className="mt-10 grid gap-4 border-t border-blue-100 pt-8 text-sm sm:grid-cols-3">
             <div className="flex items-center gap-3">
-              <Store className="h-5 w-5 text-muted-foreground" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                <Store className="h-4 w-4" />
+              </div>
               <div>
                 <p className="font-medium">Verified Merchants</p>
                 <p className="text-xs text-muted-foreground">Approved sellers with own storefronts</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <ShieldCheck className="h-5 w-5 text-muted-foreground" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                <ShieldCheck className="h-4 w-4" />
+              </div>
               <div>
                 <p className="font-medium">Protected Payments</p>
                 <p className="text-xs text-muted-foreground">Atomic inventory &amp; auditable ledger</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <Truck className="h-5 w-5 text-muted-foreground" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary">
+                <Truck className="h-4 w-4" />
+              </div>
               <div>
                 <p className="font-medium">Live Suborder Tracking</p>
                 <p className="text-xs text-muted-foreground">Independent tracking per merchant</p>
