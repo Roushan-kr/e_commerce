@@ -45,3 +45,17 @@ fe88ae4 — feat(commerce): add cart, inventory, checkout, commission, and order
 
   
 383ecdc — feat(dashboard): add merchant suborder management UI and APIs (apps/web/src/app/api/dashboard/orders/, apps/web/src/app/dashboard/orders/, commits.md)
+
+52feb09 — chore(config): add payment provider environment configuration (.env.example, packages/config/src/index.ts)
+
+  
+413a420 — feat(db): add payment attempts, allocations, webhooks, refunds, and ledger tables (packages/db/, pnpm-lock.yaml)
+
+  
+b641db3 — feat(ledger): add immutable double-entry financial ledger package (packages/ledger/)
+
+  
+dd1d7c7 — feat(payments): add payment adapters, webhook processor, reconciliation, and tests (packages/payments/, packages/commerce/src/__tests__/commerce.test.ts)
+
+  
+48fa396 — feat(web): add payment APIs, webhooks, and admin/merchant ledger views (apps/web/, commits.md)
