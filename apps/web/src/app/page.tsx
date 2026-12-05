@@ -116,6 +116,18 @@ export default async function HomePage() {
             My Orders
           </Link>
           <Link
+            href="/notifications"
+            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
+          >
+            Notifications
+          </Link>
+          <Link
+            href="/support"
+            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
+          >
+            Support
+          </Link>
+          <Link
             href="/dashboard/login"
             className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
           >

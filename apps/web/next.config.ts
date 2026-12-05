@@ -14,8 +14,12 @@ const nextConfig: NextConfig = {
     '@ecommerce/config',
     '@ecommerce/db',
     '@ecommerce/ledger',
+    '@ecommerce/notifications',
     '@ecommerce/payments',
+    '@ecommerce/promotions',
+    '@ecommerce/reviews',
     '@ecommerce/shipping',
+    '@ecommerce/support',
     '@ecommerce/tenancy',
   ],
 };

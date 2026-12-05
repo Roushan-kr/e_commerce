@@ -66,6 +66,30 @@ export default async function AdminOverviewPage() {
         >
           Platform Ledger →
         </Link>
+        <Link
+          href="/admin/promotions"
+          className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Promotions →
+        </Link>
+        <Link
+          href="/admin/reviews"
+          className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Reviews →
+        </Link>
+        <Link
+          href="/admin/support"
+          className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Support →
+        </Link>
+        <Link
+          href="/admin/notifications"
+          className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Notifications →
+        </Link>
       </div>
     </main>
   );

@@ -16,7 +16,10 @@ import {
 import { getDb } from '@ecommerce/db';
 import { LedgerError } from '@ecommerce/ledger';
 import { PaymentError } from '@ecommerce/payments';
+import { PromotionError } from '@ecommerce/promotions';
+import { ReviewError } from '@ecommerce/reviews';
 import { ShippingError } from '@ecommerce/shipping';
+import { SupportError } from '@ecommerce/support';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
@@ -72,12 +75,23 @@ export async function getServerCartIdentity(): Promise<CartIdentity> {
   return {};
 }
 
+export async function requireApiCustomer(): Promise<AuthenticatedSession> {
+  const session = await getServerSession();
+  if (!session) {
+    throw new AuthError('UNAUTHORIZED', 401, 'Authentication required');
+  }
+  return session;
+}
+
 export function handleApiError(err: unknown): NextResponse {
   if (
     err instanceof AuthError ||
     err instanceof CommerceError ||
     err instanceof PaymentError ||
-    err instanceof ShippingError
+    err instanceof ShippingError ||
+    err instanceof PromotionError ||
+    err instanceof ReviewError ||
+    err instanceof SupportError
   ) {
     return NextResponse.json(
       { error: err.code, message: err.message },

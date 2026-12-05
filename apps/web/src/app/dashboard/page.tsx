@@ -100,6 +100,30 @@ export default async function MerchantDashboardPage() {
           Financial Ledger →
         </Link>
         <Link
+          href="/dashboard/promotions"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Promotions →
+        </Link>
+        <Link
+          href="/dashboard/reviews"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Reviews →
+        </Link>
+        <Link
+          href="/dashboard/support"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Support →
+        </Link>
+        <Link
+          href="/dashboard/notifications"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Notifications →
+        </Link>
+        <Link
           href="/dashboard/settings"
           className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
         >

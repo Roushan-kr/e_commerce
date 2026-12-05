@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getServerCartIdentity, handleApiError } from '@/lib/auth';
 import { getDb } from '@ecommerce/db';
+import { dispatchNotification } from '@ecommerce/notifications';
 import { initiateOrderPayment, verifyAndSettlePayment } from '@ecommerce/payments';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -37,6 +38,25 @@ export async function POST(
       identity,
       simulateOutcome: parsed.data.outcome === 'paid' ? 'succeeded' : 'failed',
     });
+
+    if (settled.order.customerId) {
+      await dispatchNotification(db, {
+        userId: settled.order.customerId,
+        audience: 'customer',
+        eventType: settled.order.paymentStatus === 'paid' ? 'PAYMENT_SUCCEEDED' : 'PAYMENT_FAILED',
+        idempotencyKey: `payment_${settled.order.paymentStatus}:${settled.order.id}`,
+        title:
+          settled.order.paymentStatus === 'paid'
+            ? `Payment confirmed for ${settled.order.orderNumber}`
+            : `Payment failed for ${settled.order.orderNumber}`,
+        body:
+          settled.order.paymentStatus === 'paid'
+            ? `Your payment for order ${settled.order.orderNumber} succeeded.`
+            : `Your payment for order ${settled.order.orderNumber} failed.`,
+        recipientEmail: settled.order.customerEmail,
+        metadata: { orderId: settled.order.id },
+      }).catch(() => undefined);
+    }
 
     return NextResponse.json({ order: settled.order, attempt: settled.attempt });
   } catch (err) {

@@ -1,5 +1,6 @@
 import { handleApiError, requireApiMerchant } from '@/lib/auth';
-import { getDb } from '@ecommerce/db';
+import { eq, getDb, merchantOrders, orders } from '@ecommerce/db';
+import { dispatchNotification } from '@ecommerce/notifications';
 import { createSuborderShipment } from '@ecommerce/shipping';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -31,11 +32,33 @@ export async function POST(
       );
     }
 
-    const shipment = await createSuborderShipment(getDb(), {
+    const db = getDb();
+    const shipment = await createSuborderShipment(db, {
       merchantId: membership.merchantId,
       merchantOrderId: orderId,
       ...parsed.data,
     });
+
+    const [parentRow] = await db
+      .select({ customerId: orders.customerId, customerEmail: orders.customerEmail, orderNumber: orders.orderNumber })
+      .from(merchantOrders)
+      .innerJoin(orders, eq(merchantOrders.orderId, orders.id))
+      .where(eq(merchantOrders.id, orderId))
+      .limit(1);
+
+    if (parentRow?.customerId) {
+      await dispatchNotification(db, {
+        userId: parentRow.customerId,
+        audience: 'customer',
+        eventType: 'SHIPMENT_CREATED',
+        idempotencyKey: `shipment_created:${shipment.id}`,
+        title: `Shipment created for ${parentRow.orderNumber}`,
+        body: `${membership.merchantName} has created a shipment for your order.`,
+        recipientEmail: parentRow.customerEmail,
+        metadata: { shipmentId: shipment.id },
+      }).catch(() => undefined);
+    }
+
     return NextResponse.json({ shipment }, { status: 201 });
   } catch (err) {
     return handleApiError(err);

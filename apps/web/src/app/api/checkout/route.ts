@@ -1,6 +1,7 @@
 import { getServerCartIdentity, handleApiError } from '@/lib/auth';
 import { submitCheckout } from '@ecommerce/commerce';
 import { getDb } from '@ecommerce/db';
+import { dispatchNotification } from '@ecommerce/notifications';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -20,6 +21,7 @@ const checkoutSchema = z.object({
   shippingAddress: addressSchema,
   billingAddress: addressSchema.optional(),
   idempotencyKey: z.string().trim().min(4).max(128).optional(),
+  couponCodes: z.array(z.string().trim().min(1).max(32)).max(5).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -44,10 +46,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await submitCheckout(getDb(), {
+    const db = getDb();
+    const result = await submitCheckout(db, {
       identity,
       ...parsed.data,
     });
+
+    if (identity.customerId) {
+      await dispatchNotification(db, {
+        userId: identity.customerId,
+        audience: 'customer',
+        eventType: 'ORDER_PLACED',
+        idempotencyKey: `order_placed:${result.orderId}`,
+        title: `Order ${result.orderNumber} placed`,
+        body: `Your order ${result.orderNumber} has been placed and is awaiting payment.`,
+        recipientEmail: parsed.data.customerEmail,
+        metadata: { orderId: result.orderId },
+      }).catch(() => undefined);
+    }
 
     return NextResponse.json({ order: result }, { status: 201 });
   } catch (err) {

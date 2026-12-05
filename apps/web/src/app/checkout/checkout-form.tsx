@@ -25,8 +25,33 @@ export function CheckoutForm({
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [postalCode, setPostalCode] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCodes, setAppliedCodes] = useState<string[]>([]);
+  const [discountPaise, setDiscountPaise] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function applyCoupons() {
+    setError(null);
+    const codes = couponInput
+      .split(',')
+      .map((c) => c.trim().toUpperCase())
+      .filter(Boolean);
+    if (codes.length === 0) return;
+
+    const res = await fetch('/api/promotions/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(data.message ?? 'Invalid coupon code');
+      return;
+    }
+    setAppliedCodes(codes);
+    setDiscountPaise(data.totalDiscountPaise ?? 0);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -50,6 +75,7 @@ export function CheckoutForm({
             country: 'IN',
           },
           idempotencyKey,
+          couponCodes: appliedCodes.length > 0 ? appliedCodes : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -174,12 +200,35 @@ export function CheckoutForm({
           disabled={loading}
           className="w-full rounded-lg bg-neutral-900 px-5 py-3 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
         >
-          {loading ? 'Placing Order...' : `Place Order (${formatInrFromPaise(cart.subtotalPaise)})`}
+          {loading
+            ? 'Placing Order...'
+            : `Place Order (${formatInrFromPaise(Math.max(0, cart.subtotalPaise - discountPaise))})`}
         </button>
       </form>
 
       <aside className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
         <h2 className="text-lg font-semibold">Order Summary</h2>
+        <div className="space-y-2 border-b border-neutral-200 pb-4">
+          <label className="block text-xs font-medium text-neutral-600">
+            Coupon Codes (comma-separated)
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value)}
+              placeholder="SAVE10, STORE100"
+              className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-sm"
+            />
+            <button
+              type="button"
+              onClick={applyCoupons}
+              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100"
+            >
+              Apply
+            </button>
+          </div>
+        </div>
         <div className="space-y-4 text-sm">
           {cart.merchantGroups.map((group) => (
             <div key={group.merchantId} className="border-b border-neutral-200 pb-3">
@@ -196,9 +245,15 @@ export function CheckoutForm({
               </ul>
             </div>
           ))}
+          {discountPaise > 0 && (
+            <div className="flex justify-between text-emerald-700">
+              <span>Discount</span>
+              <span>-{formatInrFromPaise(discountPaise)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-base font-bold">
             <span>Total</span>
-            <span>{formatInrFromPaise(cart.subtotalPaise)}</span>
+            <span>{formatInrFromPaise(Math.max(0, cart.subtotalPaise - discountPaise))}</span>
           </div>
         </div>
       </aside>
