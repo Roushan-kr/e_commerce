@@ -22,6 +22,12 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   REDIS_URL: z.string().optional(),
   AUTH_SECRET: z.string().min(16).optional(),
+  PAYMENT_PROVIDER: z.enum(['mock', 'cashfree']).default('mock'),
+  MOCK_WEBHOOK_SECRET: z.string().min(8).default('dev_mock_webhook_secret'),
+  CASHFREE_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
+  CASHFREE_APP_ID: z.string().optional(),
+  CASHFREE_SECRET_KEY: z.string().optional(),
+  CASHFREE_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
