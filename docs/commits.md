@@ -76,3 +76,16 @@ dd30b99 — feat(reviews): add verified product reviews and moderation package (
 
   
 aac2b68 — feat(web): add Phase 6 APIs, customer/merchant/admin UI, and not-found page (apps/web/)
+
+3c6186d — feat(tax): add Phase 7 GST tax engine, schema, seed, and checkout integration (40 files)
+
+  
+bb532ca — feat(web): add Phase 7 tax/invoicing APIs, admin/merchant tax UI, and shared components (39 files)
+
+  
+0e6e98c — feat(security): add Phase 8 rate limiting, security headers, health/ready, ledger reconciliation, job runner, and backup/DR docs (12 files)
+
+
+90a36d2 — fix(bundling): use extensionless exports in config and ledger for Next.js (2 files)
+
+59075d6 — feat(ui): define e-commerce design system tokens and documentation (3 files)
