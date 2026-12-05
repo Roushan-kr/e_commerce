@@ -28,6 +28,12 @@ const envSchema = z.object({
   CASHFREE_APP_ID: z.string().optional(),
   CASHFREE_SECRET_KEY: z.string().optional(),
   CASHFREE_WEBHOOK_SECRET: z.string().optional(),
+  SHIPPING_PROVIDER: z.enum(['mock', 'shiprocket']).default('mock'),
+  MOCK_SHIPPING_WEBHOOK_SECRET: z.string().min(8).default('dev_mock_shipping_secret'),
+  SHIPROCKET_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  SHIPROCKET_EMAIL: z.string().optional(),
+  SHIPROCKET_PASSWORD: z.string().optional(),
+  SHIPROCKET_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
