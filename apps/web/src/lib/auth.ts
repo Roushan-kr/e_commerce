@@ -16,6 +16,7 @@ import {
 import { getDb } from '@ecommerce/db';
 import { LedgerError } from '@ecommerce/ledger';
 import { PaymentError } from '@ecommerce/payments';
+import { ShippingError } from '@ecommerce/shipping';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
@@ -72,7 +73,12 @@ export async function getServerCartIdentity(): Promise<CartIdentity> {
 }
 
 export function handleApiError(err: unknown): NextResponse {
-  if (err instanceof AuthError || err instanceof CommerceError || err instanceof PaymentError) {
+  if (
+    err instanceof AuthError ||
+    err instanceof CommerceError ||
+    err instanceof PaymentError ||
+    err instanceof ShippingError
+  ) {
     return NextResponse.json(
       { error: err.code, message: err.message },
       { status: err.statusCode },

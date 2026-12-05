@@ -79,7 +79,15 @@ export default async function MerchantOrderDetailPage({
         </section>
 
         <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 className="mb-3 text-base font-semibold">Order Status Transition</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-semibold">Order Status Transition</h2>
+            <Link
+              href={`/dashboard/orders/${suborder.id}/shipping`}
+              className="text-sm font-medium text-blue-600 hover:underline"
+            >
+              Manage Shipping →
+            </Link>
+          </div>
           <SuborderStatusActions orderId={suborder.id} currentStatus={suborder.status} />
         </section>
       </div>

@@ -15,6 +15,7 @@
     "@ecommerce/db": "workspace:*",
     "@ecommerce/ledger": "workspace:*",
     "@ecommerce/payments": "workspace:*",
+    "@ecommerce/shipping": "workspace:*",
     "@ecommerce/tenancy": "workspace:*",
     "next": "^15.2.4",
     "react": "^19.0.0",

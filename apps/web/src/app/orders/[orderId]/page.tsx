@@ -31,7 +31,10 @@ export default async function CustomerOrderDetailPage({
         <h1 className="mt-2 text-2xl font-bold">Order {order.orderNumber}</h1>
         <p className="text-sm text-neutral-600">
           Status: <strong>{order.status}</strong> · Payment: <strong>{order.paymentStatus}</strong>{' '}
-          · Total: <strong>{formatInrFromPaise(order.totalPaise)}</strong>
+          · Total: <strong>{formatInrFromPaise(order.totalPaise)}</strong> ·{' '}
+          <Link href={`/orders/${order.id}/tracking`} className="text-blue-600 hover:underline">
+            Track Shipments →
+          </Link>
         </p>
       </div>
 

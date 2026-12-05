@@ -82,6 +82,18 @@ export default async function MerchantDashboardPage() {
           Manage Orders →
         </Link>
         <Link
+          href="/dashboard/shipping"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Shipments →
+        </Link>
+        <Link
+          href="/dashboard/settings/pickup-addresses"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Pickup Addresses →
+        </Link>
+        <Link
           href="/dashboard/ledger"
           className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
         >
