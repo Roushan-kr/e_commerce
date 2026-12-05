@@ -398,4 +398,4 @@ export async function getPlatformLedgerSummary(db: Database) {
   };
 }
 
-export * from './reconciliation.js';
+export * from './reconciliation';

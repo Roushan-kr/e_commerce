@@ -69,5 +69,5 @@ export function resetEnvCacheForTests(): void {
   cachedEnv = null;
 }
 
-export * from './jobs.js';
-export * from './observability.js';
+export * from './jobs';
+export * from './observability';
