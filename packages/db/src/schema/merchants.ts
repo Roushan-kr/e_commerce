@@ -78,6 +78,7 @@ export const products = pgTable(
     pricePaise: integer('price_paise').notNull(),
     compareAtPricePaise: integer('compare_at_price_paise'),
     stockQuantity: integer('stock_quantity').notNull().default(0),
+    reservedQuantity: integer('reserved_quantity').notNull().default(0),
     status: productStatusEnum('status').notNull().default('active'),
     images: jsonb('images').$type<string[]>().notNull().default([]),
     currency: text('currency').notNull().default('INR'),
