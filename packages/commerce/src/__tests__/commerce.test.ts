@@ -6,6 +6,7 @@ import {
   inventoryMovements,
   merchantOrders,
   merchants,
+  ne,
   orders,
   products,
   users,
@@ -100,12 +101,24 @@ describe('Cart, Inventory, Multi-Merchant Checkout & Orders', () => {
     const [p1] = await db
       .select()
       .from(products)
-      .where(and(eq(products.merchantId, m1Id), eq(products.status, 'active')))
+      .where(
+        and(
+          eq(products.merchantId, m1Id),
+          eq(products.status, 'active'),
+          ne(products.slug, 'limited-edition-test'),
+        ),
+      )
       .limit(1);
     const [p2] = await db
       .select()
       .from(products)
-      .where(and(eq(products.merchantId, m2Id), eq(products.status, 'active')))
+      .where(
+        and(
+          eq(products.merchantId, m2Id),
+          eq(products.status, 'active'),
+          ne(products.slug, 'limited-edition-test'),
+        ),
+      )
       .limit(1);
     const [pp] = await db
       .select()
@@ -114,6 +127,19 @@ describe('Cart, Inventory, Multi-Merchant Checkout & Orders', () => {
       .limit(1);
 
     if (!p1 || !p2 || !pp) throw new Error('Seeded products missing.');
+
+    if (p1.stockQuantity - p1.reservedQuantity < 10) {
+      await db
+        .update(products)
+        .set({ stockQuantity: p1.reservedQuantity + 20 })
+        .where(eq(products.id, p1.id));
+    }
+    if (p2.stockQuantity - p2.reservedQuantity < 10) {
+      await db
+        .update(products)
+        .set({ stockQuantity: p2.reservedQuantity + 20 })
+        .where(eq(products.id, p2.id));
+    }
 
     m1ProductId = p1.id;
     m2ProductId = p2.id;
