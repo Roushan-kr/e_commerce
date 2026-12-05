@@ -1,8 +1,17 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { parseRupeesToPaise } from '@/lib/money';
+import { Trash2, Upload } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 interface ProductFormProps {
   mode: 'create' | 'edit';
@@ -63,6 +72,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
         setError(data.message ?? 'Image upload failed');
       } else if (data.url) {
         setImages((prev) => [...prev, data.url]);
+        toast.success('Image uploaded');
       }
     } catch {
       setError('Failed to upload image');
@@ -127,6 +137,7 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
         return;
       }
 
+      toast.success(mode === 'create' ? 'Product created' : 'Product updated');
       router.push('/dashboard/products');
       router.refresh();
     } catch {
@@ -136,145 +147,161 @@ export function ProductForm({ mode, initialData }: ProductFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 rounded-xl border border-neutral-200 bg-white p-6">
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+    <Card>
+      <CardHeader>
+        <CardTitle>{mode === 'create' ? 'Product Information' : 'Edit Product Details'}</CardTitle>
+        <CardDescription>
+          Prices are converted to integer paise on save. SKU and slug must be unique within your
+          store.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+              {error}
+            </div>
+          )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Product Name *</label>
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Slug *</label>
-          <input
-            type="text"
-            required
-            value={slug}
-            onChange={(e) => setSlug(e.target.value.toLowerCase())}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            placeholder="my-product-slug"
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">SKU *</label>
-          <input
-            type="text"
-            required
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            placeholder="SKU-001"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Price (INR) *</label>
-          <input
-            type="text"
-            required
-            value={priceInr}
-            onChange={(e) => setPriceInr(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            placeholder="499.00"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">
-            Compare-at Price (INR)
-          </label>
-          <input
-            type="text"
-            value={compareAtInr}
-            onChange={(e) => setCompareAtInr(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            placeholder="699.00"
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Stock Quantity *</label>
-          <input
-            type="number"
-            min={0}
-            required
-            value={stockQuantity}
-            onChange={(e) => setStockQuantity(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Status</label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as 'draft' | 'active' | 'archived')}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          >
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-          </select>
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-neutral-700">Description</label>
-        <textarea
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-neutral-700">Product Images</label>
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={handleImageUpload}
-          disabled={uploading}
-          className="mt-1 block text-sm text-neutral-600"
-        />
-        {uploading && <p className="mt-1 text-xs text-neutral-500">Uploading...</p>}
-        {images.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-3">
-            {images.map((url) => (
-              <div key={url} className="relative rounded-lg border border-neutral-200 p-1">
-                <img src={url} alt="Product" className="h-16 w-16 rounded object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setImages((prev) => prev.filter((item) => item !== url))}
-                  className="mt-1 block w-full text-center text-xs text-red-600 hover:underline"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="title">Product Name *</Label>
+              <Input
+                id="title"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Wireless Mechanical Keyboard"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="slug">URL Slug *</Label>
+              <Input
+                id="slug"
+                required
+                value={slug}
+                onChange={(e) => setSlug(e.target.value.toLowerCase())}
+                placeholder="wireless-mechanical-keyboard"
+              />
+            </div>
           </div>
-        )}
-      </div>
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-      >
-        {saving ? 'Saving...' : mode === 'create' ? 'Create Product' : 'Save Changes'}
-      </button>
-    </form>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="sku">SKU *</Label>
+              <Input
+                id="sku"
+                required
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="SKU-001"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="priceInr">Price (INR) *</Label>
+              <Input
+                id="priceInr"
+                required
+                value={priceInr}
+                onChange={(e) => setPriceInr(e.target.value)}
+                placeholder="499.00"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="compareAtInr">Compare-at Price (INR)</Label>
+              <Input
+                id="compareAtInr"
+                value={compareAtInr}
+                onChange={(e) => setCompareAtInr(e.target.value)}
+                placeholder="699.00"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="stockQuantity">Stock Quantity *</Label>
+              <Input
+                id="stockQuantity"
+                type="number"
+                min={0}
+                required
+                value={stockQuantity}
+                onChange={(e) => setStockQuantity(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="status">Status</Label>
+              <Select
+                id="status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'draft' | 'active' | 'archived')}
+              >
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe key features, materials, and specifications..."
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="product-image">Product Images</Label>
+            <label
+              htmlFor="product-image"
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-4 py-5 text-sm text-muted-foreground transition-colors hover:bg-muted/60"
+            >
+              <Upload className="h-4 w-4" />
+              <span>{uploading ? 'Uploading image...' : 'Click to upload JPEG, PNG, or WebP (max 5MB)'}</span>
+              <input
+                id="product-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageUpload}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+            {images.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {images.map((url) => (
+                  <div key={url} className="group relative rounded-lg border border-border p-1">
+                    <img src={url} alt="Product" className="h-20 w-20 rounded object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setImages((prev) => prev.filter((item) => item !== url))}
+                      aria-label="Remove image"
+                      className="mt-1 flex w-full items-center justify-center gap-1 text-xs text-destructive hover:underline"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+            <Button type="button" variant="outline" asChild>
+              <Link href="/dashboard/products">Cancel</Link>
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : mode === 'create' ? 'Create Product' : 'Save Changes'}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

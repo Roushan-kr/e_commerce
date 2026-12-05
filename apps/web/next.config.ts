@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     '@ecommerce/reviews',
     '@ecommerce/shipping',
     '@ecommerce/support',
+    '@ecommerce/tax',
     '@ecommerce/tenancy',
   ],
 };

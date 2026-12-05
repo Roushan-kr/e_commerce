@@ -20,6 +20,7 @@ import { PromotionError } from '@ecommerce/promotions';
 import { ReviewError } from '@ecommerce/reviews';
 import { ShippingError } from '@ecommerce/shipping';
 import { SupportError } from '@ecommerce/support';
+import { TaxError } from '@ecommerce/tax';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
@@ -91,7 +92,8 @@ export function handleApiError(err: unknown): NextResponse {
     err instanceof ShippingError ||
     err instanceof PromotionError ||
     err instanceof ReviewError ||
-    err instanceof SupportError
+    err instanceof SupportError ||
+    err instanceof TaxError
   ) {
     return NextResponse.json(
       { error: err.code, message: err.message },
