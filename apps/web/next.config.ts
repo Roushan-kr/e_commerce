@@ -8,7 +8,7 @@ if (!process.env.DATABASE_URL && existsSync(rootEnvPath)) {
 }
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@ecommerce/config', '@ecommerce/db', '@ecommerce/tenancy'],
+  transpilePackages: ['@ecommerce/auth', '@ecommerce/config', '@ecommerce/db', '@ecommerce/tenancy'],
 };
 
 export default nextConfig;
