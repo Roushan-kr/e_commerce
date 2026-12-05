@@ -1,7 +1,11 @@
+import { StorefrontShell } from '@/components/layout/storefront-shell';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getServerCartIdentity } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { getOrderTrackingForCustomer } from '@ecommerce/shipping';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +16,7 @@ export default async function CustomerOrderTrackingPage({
   params: Promise<{ orderId: string }>;
 }) {
   const { orderId } = await params;
-  const identity = await getServerCartIdentity();
+  const [identity, env] = await Promise.all([getServerCartIdentity(), Promise.resolve(getEnv())]);
   const tracking = await getOrderTrackingForCustomer(getDb(), orderId, identity).catch(
     () => null,
   );
@@ -22,63 +26,73 @@ export default async function CustomerOrderTrackingPage({
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href={`/orders/${orderId}`} className="text-sm text-neutral-500 hover:underline">
-          ← Back to Order {tracking.orderNumber}
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Shipment Tracking</h1>
-      </div>
+    <StorefrontShell brandName={env.APP_NAME}>
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <PageHeader
+          title="Shipment Tracking"
+          description={`Parent Order: ${tracking.orderNumber}`}
+          breadcrumbs={[
+            { label: 'Storefront', href: '/' },
+            { label: 'My Orders', href: '/orders' },
+            { label: tracking.orderNumber, href: `/orders/${orderId}` },
+            { label: 'Tracking' },
+          ]}
+        />
 
-      <div className="space-y-6">
-        {tracking.merchantShipments.map((ms) => (
-          <section
-            key={ms.merchantOrderId}
-            className="rounded-xl border border-neutral-200 bg-white p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-              <div>
-                <h2 className="font-semibold">{ms.merchantName}</h2>
-                <p className="text-xs text-neutral-500">Suborder: {ms.merchantOrderNumber}</p>
-              </div>
-              {ms.shipment ? (
-                <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium uppercase">
-                  {ms.shipment.status}
-                </span>
-              ) : (
-                <span className="text-xs text-neutral-500">Not shipped yet</span>
-              )}
-            </div>
-
-            {ms.shipment && (
-              <div className="mt-4 space-y-3 text-sm">
-                <p className="text-neutral-600">
-                  Courier: <strong>{ms.shipment.courierName ?? '—'}</strong> · AWB:{' '}
-                  <code>{ms.shipment.awbCode ?? 'Pending'}</code>
-                </p>
-
-                {ms.shipment.events.length === 0 ? (
-                  <p className="text-neutral-500">Awaiting carrier scan events.</p>
+        <div className="space-y-6">
+          {tracking.merchantShipments.map((ms) => (
+            <Card key={ms.merchantOrderId}>
+              <CardHeader className="flex flex-row items-center justify-between border-b border-border py-4">
+                <div>
+                  <CardTitle>{ms.merchantName}</CardTitle>
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                    Suborder: {ms.merchantOrderNumber}
+                  </p>
+                </div>
+                {ms.shipment ? (
+                  <StatusBadge status={ms.shipment.status} />
                 ) : (
-                  <ul className="space-y-2 border-l-2 border-neutral-200 pl-4">
-                    {ms.shipment.events.map((ev) => (
-                      <li key={ev.id}>
-                        <p className="font-medium">
-                          {ev.status} — {ev.description}
-                        </p>
-                        <p className="text-xs text-neutral-500">
-                          {ev.eventTimestamp.toISOString().slice(0, 19).replace('T', ' ')}
-                          {ev.location ? ` · ${ev.location}` : ''}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
+                  <StatusBadge status="pending" />
                 )}
-              </div>
-            )}
-          </section>
-        ))}
-      </div>
-    </main>
+              </CardHeader>
+
+              <CardContent className="pt-4 text-sm">
+                {!ms.shipment ? (
+                  <p className="text-muted-foreground">
+                    Merchant is preparing this suborder for dispatch.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <p className="text-muted-foreground">
+                      Courier: <strong className="text-foreground">{ms.shipment.courierName ?? '—'}</strong>{' '}
+                      · AWB: <code>{ms.shipment.awbCode ?? 'Pending'}</code>
+                    </p>
+
+                    {ms.shipment.events.length === 0 ? (
+                      <p className="text-muted-foreground">Awaiting carrier scan events.</p>
+                    ) : (
+                      <ul className="space-y-3 border-l-2 border-border pl-4">
+                        {ms.shipment.events.map((ev) => (
+                          <li key={ev.id} className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <StatusBadge status={ev.status} />
+                              <span className="font-medium">{ev.description}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {ev.eventTimestamp.toISOString().slice(0, 19).replace('T', ' ')}
+                              {ev.location ? ` · ${ev.location}` : ''}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </main>
+    </StorefrontShell>
   );
 }

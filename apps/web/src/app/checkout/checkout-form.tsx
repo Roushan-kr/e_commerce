@@ -1,9 +1,15 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { formatInrFromPaise } from '@/lib/money';
 import type { CartSummary } from '@ecommerce/commerce';
+import { Tag } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 export function CheckoutForm({
   cart,
@@ -51,6 +57,7 @@ export function CheckoutForm({
     }
     setAppliedCodes(codes);
     setDiscountPaise(data.totalDiscountPaise ?? 0);
+    toast.success(`Coupon applied: ${codes.join(', ')}`);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -85,6 +92,7 @@ export function CheckoutForm({
         return;
       }
 
+      toast.success('Order placed');
       router.push(`/checkout/success?orderId=${data.order.orderId}`);
       router.refresh();
     } catch {
@@ -93,169 +101,186 @@ export function CheckoutForm({
     }
   }
 
+  const finalTotalPaise = Math.max(0, cart.subtotalPaise - discountPaise);
+
   return (
     <div className="grid gap-8 lg:grid-cols-3">
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6 lg:col-span-2"
-      >
-        <h2 className="text-lg font-semibold">Contact & Shipping Details</h2>
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Contact &amp; Shipping Details</CardTitle>
+          <CardDescription>
+            All prices and stock are revalidated on the server before reserving inventory.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+                {error}
+              </div>
+            )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">Full Name *</label>
-            <input
-              type="text"
-              required
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">Email *</label>
-            <input
-              type="email"
-              required
-              value={customerEmail}
-              onChange={(e) => setCustomerEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Phone *</label>
-          <input
-            type="tel"
-            required
-            value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            placeholder="9876543210"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Address Line 1 *</label>
-          <input
-            type="text"
-            required
-            value={line1}
-            onChange={(e) => setLine1(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Address Line 2</label>
-          <input
-            type="text"
-            value={line2}
-            onChange={(e) => setLine2(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">City *</label>
-            <input
-              type="text"
-              required
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">State *</label>
-            <input
-              type="text"
-              required
-              value={state}
-              onChange={(e) => setState(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-700">PIN Code *</label>
-            <input
-              type="text"
-              required
-              value={postalCode}
-              onChange={(e) => setPostalCode(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-lg bg-neutral-900 px-5 py-3 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-        >
-          {loading
-            ? 'Placing Order...'
-            : `Place Order (${formatInrFromPaise(Math.max(0, cart.subtotalPaise - discountPaise))})`}
-        </button>
-      </form>
-
-      <aside className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <h2 className="text-lg font-semibold">Order Summary</h2>
-        <div className="space-y-2 border-b border-neutral-200 pb-4">
-          <label className="block text-xs font-medium text-neutral-600">
-            Coupon Codes (comma-separated)
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={couponInput}
-              onChange={(e) => setCouponInput(e.target.value)}
-              placeholder="SAVE10, STORE100"
-              className="flex-1 rounded-lg border border-neutral-300 px-3 py-1.5 text-sm"
-            />
-            <button
-              type="button"
-              onClick={applyCoupons}
-              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100"
-            >
-              Apply
-            </button>
-          </div>
-        </div>
-        <div className="space-y-4 text-sm">
-          {cart.merchantGroups.map((group) => (
-            <div key={group.merchantId} className="border-b border-neutral-200 pb-3">
-              <p className="font-semibold">{group.merchantName}</p>
-              <ul className="mt-2 space-y-1 text-neutral-600">
-                {group.items.map((item) => (
-                  <li key={item.itemId} className="flex justify-between">
-                    <span>
-                      {item.title} × {item.quantity}
-                    </span>
-                    <span>{formatInrFromPaise(item.lineTotalPaise)}</span>
-                  </li>
-                ))}
-              </ul>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-name">Full Name *</Label>
+                <Input
+                  id="chk-name"
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-email">Email *</Label>
+                <Input
+                  id="chk-email"
+                  type="email"
+                  required
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                />
+              </div>
             </div>
-          ))}
-          {discountPaise > 0 && (
-            <div className="flex justify-between text-emerald-700">
-              <span>Discount</span>
-              <span>-{formatInrFromPaise(discountPaise)}</span>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="chk-phone">Phone *</Label>
+              <Input
+                id="chk-phone"
+                type="tel"
+                required
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="9876543210"
+              />
             </div>
-          )}
-          <div className="flex justify-between text-base font-bold">
-            <span>Total</span>
-            <span>{formatInrFromPaise(Math.max(0, cart.subtotalPaise - discountPaise))}</span>
-          </div>
-        </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="chk-line1">Address Line 1 *</Label>
+              <Input
+                id="chk-line1"
+                required
+                value={line1}
+                onChange={(e) => setLine1(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="chk-line2">Address Line 2</Label>
+              <Input
+                id="chk-line2"
+                value={line2}
+                onChange={(e) => setLine2(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-city">City *</Label>
+                <Input
+                  id="chk-city"
+                  required
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-state">State *</Label>
+                <Input
+                  id="chk-state"
+                  required
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-pin">PIN Code *</Label>
+                <Input
+                  id="chk-pin"
+                  required
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-border bg-muted/30 p-4">
+              <Label htmlFor="chk-coupon" className="flex items-center gap-1.5">
+                <Tag className="h-3.5 w-3.5" />
+                Promo / Coupon Code
+              </Label>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  id="chk-coupon"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  placeholder="SAVE10"
+                />
+                <Button type="button" variant="outline" onClick={applyCoupons}>
+                  Apply
+                </Button>
+              </div>
+              {appliedCodes.length > 0 && (
+                <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">
+                  Applied: {appliedCodes.join(', ')} (−{formatInrFromPaise(discountPaise)})
+                </p>
+              )}
+            </div>
+
+            <Button type="submit" size="lg" disabled={loading} className="w-full">
+              {loading
+                ? 'Placing Order...'
+                : `Place Order (${formatInrFromPaise(finalTotalPaise)})`}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <aside>
+        <Card className="sticky top-24">
+          <CardHeader>
+            <CardTitle>Order Summary</CardTitle>
+            <CardDescription>
+              Split across {cart.merchantGroups.length} merchant suborder
+              {cart.merchantGroups.length === 1 ? '' : 's'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            {cart.merchantGroups.map((group) => (
+              <div key={group.merchantId} className="border-b border-border pb-3">
+                <p className="font-semibold">{group.merchantName}</p>
+                <ul className="mt-2 space-y-1 text-muted-foreground">
+                  {group.items.map((item) => (
+                    <li key={item.itemId} className="flex justify-between gap-2">
+                      <span className="truncate">
+                        {item.title} × {item.quantity}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {formatInrFromPaise(item.lineTotalPaise)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{formatInrFromPaise(cart.subtotalPaise)}</span>
+              </div>
+              {discountPaise > 0 && (
+                <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <span>Discount</span>
+                  <span className="tabular-nums">−{formatInrFromPaise(discountPaise)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
+                <span>Total</span>
+                <span className="tabular-nums">{formatInrFromPaise(finalTotalPaise)}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </aside>
     </div>
   );

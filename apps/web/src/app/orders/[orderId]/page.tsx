@@ -1,8 +1,15 @@
 import { MockPaymentButtons } from '@/app/checkout/success/mock-payment-buttons';
+import { StorefrontShell } from '@/components/layout/storefront-shell';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getServerCartIdentity } from '@/lib/auth';
 import { formatInrFromPaise } from '@/lib/money';
 import { getCustomerOrderById } from '@ecommerce/commerce';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
+import { Truck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -14,7 +21,7 @@ export default async function CustomerOrderDetailPage({
   params: Promise<{ orderId: string }>;
 }) {
   const { orderId } = await params;
-  const identity = await getServerCartIdentity();
+  const [identity, env] = await Promise.all([getServerCartIdentity(), Promise.resolve(getEnv())]);
   const detail = await getCustomerOrderById(getDb(), orderId, identity).catch(() => null);
   if (!detail) {
     notFound();
@@ -23,65 +30,84 @@ export default async function CustomerOrderDetailPage({
   const { order, merchantOrders } = detail;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/orders" className="text-sm text-neutral-500 hover:underline">
-          ← Back to My Orders
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Order {order.orderNumber}</h1>
-        <p className="text-sm text-neutral-600">
-          Status: <strong>{order.status}</strong> · Payment: <strong>{order.paymentStatus}</strong>{' '}
-          · Total: <strong>{formatInrFromPaise(order.totalPaise)}</strong> ·{' '}
-          <Link href={`/orders/${order.id}/tracking`} className="text-blue-600 hover:underline">
-            Track Shipments →
-          </Link>
-        </p>
-      </div>
-
-      <div className="space-y-6">
-        <MockPaymentButtons orderId={order.id} paymentStatus={order.paymentStatus} />
-
-        <section className="rounded-xl border border-neutral-200 bg-white p-6 text-sm">
-          <h2 className="mb-2 text-base font-semibold">Shipping Details</h2>
-          <p>{order.customerName}</p>
-          <p className="text-neutral-600">
-            {order.customerEmail} · {order.customerPhone}
-          </p>
-          <p className="mt-1 text-neutral-600">
-            {order.shippingAddress.line1}
-            {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''},{' '}
-            {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
-            {order.shippingAddress.postalCode}
-          </p>
-        </section>
-
-        {merchantOrders.map(({ suborder, merchantName, items }) => (
-          <section
-            key={suborder.id}
-            className="rounded-xl border border-neutral-200 bg-white p-6"
-          >
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-              <div>
-                <h2 className="font-semibold">{merchantName}</h2>
-                <p className="text-xs text-neutral-500">
-                  Suborder: {suborder.merchantOrderNumber} · Status: {suborder.status}
-                </p>
-              </div>
-              <span className="font-semibold">{formatInrFromPaise(suborder.subtotalPaise)}</span>
+    <StorefrontShell brandName={env.APP_NAME}>
+      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <PageHeader
+          title={`Order ${order.orderNumber}`}
+          description={`Total: ${formatInrFromPaise(order.totalPaise)}`}
+          breadcrumbs={[
+            { label: 'Storefront', href: '/' },
+            { label: 'My Orders', href: '/orders' },
+            { label: order.orderNumber },
+          ]}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={order.paymentStatus} />
+              <StatusBadge status={order.status} />
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/orders/${order.id}/tracking`}>
+                  <Truck className="h-4 w-4" />
+                  Track Shipments
+                </Link>
+              </Button>
             </div>
-            <ul className="mt-3 divide-y divide-neutral-200 text-sm">
-              {items.map((item) => (
-                <li key={item.id} className="flex justify-between py-2">
-                  <span>
-                    {item.productName} ({formatInrFromPaise(item.unitPricePaise)} × {item.quantity})
+          }
+        />
+
+        <div className="space-y-6">
+          <MockPaymentButtons orderId={order.id} paymentStatus={order.paymentStatus} />
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Shipping Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p className="font-medium">{order.customerName}</p>
+              <p className="text-muted-foreground">
+                {order.customerEmail} · {order.customerPhone}
+              </p>
+              <p className="text-muted-foreground">
+                {order.shippingAddress.line1}
+                {order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''},{' '}
+                {order.shippingAddress.city}, {order.shippingAddress.state}{' '}
+                {order.shippingAddress.postalCode}
+              </p>
+            </CardContent>
+          </Card>
+
+          {merchantOrders.map(({ suborder, merchantName, items }) => (
+            <Card key={suborder.id}>
+              <CardHeader className="flex flex-row items-center justify-between border-b border-border py-4">
+                <div>
+                  <CardTitle>{merchantName}</CardTitle>
+                  <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                    Suborder: {suborder.merchantOrderNumber}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={suborder.status} />
+                  <span className="font-semibold tabular-nums">
+                    {formatInrFromPaise(suborder.subtotalPaise)}
                   </span>
-                  <span>{formatInrFromPaise(item.lineTotalPaise)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </main>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ul className="divide-y divide-border text-sm">
+                  {items.map((item) => (
+                    <li key={item.id} className="flex justify-between px-6 py-3">
+                      <span>
+                        {item.productName} ({formatInrFromPaise(item.unitPricePaise)} ×{' '}
+                        {item.quantity})
+                      </span>
+                      <span className="tabular-nums">{formatInrFromPaise(item.lineTotalPaise)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </main>
+    </StorefrontShell>
   );
 }

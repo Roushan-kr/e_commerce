@@ -1,4 +1,12 @@
-import { formatInrFromPaise } from '@/lib/money';
+import { StorefrontShell } from '@/components/layout/storefront-shell';
+import {
+  type CatalogProductItem,
+  MarketplaceCatalog,
+} from '@/components/storefront/marketplace-catalog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { getServerCartIdentity } from '@/lib/auth';
+import { getCartSummary } from '@ecommerce/commerce';
 import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import {
@@ -6,6 +14,7 @@ import {
   getMerchantProducts,
   resolveTenantByHost,
 } from '@ecommerce/tenancy';
+import { ArrowRight, ShieldCheck, Store, Truck } from 'lucide-react';
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -13,12 +22,15 @@ import { notFound } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const headerList = await headers();
+  const [headerList, identity] = await Promise.all([headers(), getServerCartIdentity()]);
   const host = headerList.get('x-forwarded-host') ?? headerList.get('host');
   const env = getEnv();
   const db = getDb();
 
-  const tenant = await resolveTenantByHost(host, db, env.ROOT_DOMAIN);
+  const [tenant, cart] = await Promise.all([
+    resolveTenantByHost(host, db, env.ROOT_DOMAIN),
+    getCartSummary(db, identity),
+  ]);
 
   if (tenant.mode === 'not_found') {
     notFound();
@@ -26,168 +38,134 @@ export default async function HomePage() {
 
   if (tenant.mode === 'merchant') {
     const items = await getMerchantProducts(db, tenant.merchant.id);
+    const catalogItems: CatalogProductItem[] = items.map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      description: p.description,
+      pricePaise: p.pricePaise,
+      compareAtPricePaise: p.compareAtPricePaise,
+      availableStock: Math.max(0, p.stockQuantity - p.reservedQuantity),
+      image: p.images[0] ?? null,
+    }));
 
     return (
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <header
-          className="mb-8 rounded-xl p-6 text-white shadow-sm"
+      <StorefrontShell
+        brandName={tenant.merchant.name}
+        isMerchantStorefront
+        brandColor={tenant.merchant.brandPrimaryColor}
+        cartCount={cart.itemCount}
+      >
+        <section
+          className="border-b border-border text-white"
           style={{ backgroundColor: tenant.merchant.brandPrimaryColor }}
         >
-          <p className="text-xs font-medium uppercase tracking-wider opacity-80">
-            Independent Merchant Storefront
-          </p>
-          <h1 className="mt-1 text-3xl font-bold">{tenant.merchant.name}</h1>
-          {tenant.merchant.description && (
-            <p className="mt-2 text-sm opacity-95">{tenant.merchant.description}</p>
-          )}
-          <p className="mt-2 text-xs opacity-85">
-            Hostname: <code>{tenant.hostname}</code>
-            {tenant.merchant.contactEmail ? ` · Contact: ${tenant.merchant.contactEmail}` : ''}
-          </p>
-        </header>
-
-        <section>
-          <h2 className="mb-4 text-xl font-semibold">Catalogue ({items.length})</h2>
-          {items.length === 0 ? (
-            <p className="text-neutral-600">No active products yet.</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {items.map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/products/${item.slug}`}
-                  className="block rounded-lg border border-neutral-200 bg-white p-5 shadow-xs transition hover:border-neutral-400"
-                >
-                  {item.images[0] && (
-                    <img
-                      src={item.images[0]}
-                      alt={item.title}
-                      className="mb-3 h-40 w-full rounded object-cover"
-                    />
-                  )}
-                  <h3 className="text-lg font-semibold">{item.title}</h3>
-                  {item.description && (
-                    <p className="mt-1 line-clamp-2 text-sm text-neutral-600">{item.description}</p>
-                  )}
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="text-base font-bold text-neutral-900">
-                      {formatInrFromPaise(item.pricePaise)}
-                    </span>
-                    {item.compareAtPricePaise != null && item.compareAtPricePaise > item.pricePaise && (
-                      <span className="text-xs text-neutral-400 line-through">
-                        {formatInrFromPaise(item.compareAtPricePaise)}
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+            <Badge className="mb-3 bg-white/15 text-white hover:bg-white/20">
+              Verified Merchant Storefront
+            </Badge>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {tenant.merchant.name}
+            </h1>
+            {tenant.merchant.description && (
+              <p className="mt-2 max-w-2xl text-sm text-white/90 sm:text-base">
+                {tenant.merchant.description}
+              </p>
+            )}
+            <p className="mt-4 text-xs text-white/75">
+              {tenant.hostname}
+              {tenant.merchant.contactEmail ? ` · ${tenant.merchant.contactEmail}` : ''}
+            </p>
+          </div>
         </section>
-      </main>
+
+        <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-semibold tracking-tight">
+              Store Catalogue ({catalogItems.length})
+            </h2>
+          </div>
+          <MarketplaceCatalog items={catalogItems} />
+        </main>
+      </StorefrontShell>
     );
   }
 
   const marketplaceItems = await getMarketplaceProducts(db);
+  const catalogItems: CatalogProductItem[] = marketplaceItems.map(({ product, merchant }) => ({
+    id: product.id,
+    title: product.title,
+    slug: product.slug,
+    description: product.description,
+    pricePaise: product.pricePaise,
+    compareAtPricePaise: product.compareAtPricePaise,
+    availableStock: Math.max(0, product.stockQuantity - product.reservedQuantity),
+    image: product.images[0] ?? null,
+    merchant,
+  }));
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-6 shadow-xs">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
-            Central Marketplace
-          </p>
-          <h1 className="mt-1 text-3xl font-bold">{env.APP_NAME}</h1>
-          <p className="mt-2 text-sm text-neutral-600">
-            Showing active products from approved merchants. Host: <code>{tenant.hostname}</code>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Link
-            href="/cart"
-            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
-          >
-            Cart
-          </Link>
-          <Link
-            href="/orders"
-            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
-          >
-            My Orders
-          </Link>
-          <Link
-            href="/notifications"
-            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
-          >
-            Notifications
-          </Link>
-          <Link
-            href="/support"
-            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
-          >
-            Support
-          </Link>
-          <Link
-            href="/dashboard/login"
-            className="rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-100"
-          >
-            Merchant Login
-          </Link>
-          <Link
-            href="/admin/login"
-            className="rounded-lg bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-800"
-          >
-            Admin Login
-          </Link>
-        </div>
-      </header>
+    <StorefrontShell brandName={env.APP_NAME} cartCount={cart.itemCount}>
+      <section className="border-b border-border bg-card">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
+          <div className="max-w-2xl">
+            <Badge variant="outline" className="mb-4">
+              Multi-Vendor Marketplace
+            </Badge>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Discover verified independent brands in one checkout.
+            </h1>
+            <p className="mt-3 text-base text-muted-foreground">
+              Shop across approved merchant storefronts with unified cart, transparent pricing, and
+              per-merchant shipment tracking.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button asChild>
+                <a href="#catalog">
+                  Browse Products
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/login">Merchant Dashboard</Link>
+              </Button>
+            </div>
+          </div>
 
-      <section>
-        <h2 className="mb-4 text-xl font-semibold">
-          Marketplace Products ({marketplaceItems.length})
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {marketplaceItems.map(({ product, merchant }) => (
-            <Link
-              key={product.id}
-              href={`/products/${product.slug}`}
-              className="block rounded-lg border border-neutral-200 bg-white p-5 shadow-xs transition hover:border-neutral-400"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium text-white"
-                  style={{ backgroundColor: merchant.brandPrimaryColor }}
-                >
-                  {merchant.name}
-                </span>
-                <span className="text-xs text-neutral-500">{merchant.slug}</span>
+          <div className="mt-10 grid gap-4 border-t border-border pt-8 text-sm sm:grid-cols-3">
+            <div className="flex items-center gap-3">
+              <Store className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="font-medium">Verified Merchants</p>
+                <p className="text-xs text-muted-foreground">Approved sellers with own storefronts</p>
               </div>
-              {product.images[0] && (
-                <img
-                  src={product.images[0]}
-                  alt={product.title}
-                  className="mt-3 h-40 w-full rounded object-cover"
-                />
-              )}
-              <h3 className="mt-3 text-lg font-semibold">{product.title}</h3>
-              {product.description && (
-                <p className="mt-1 line-clamp-2 text-sm text-neutral-600">{product.description}</p>
-              )}
-              <div className="mt-4 flex items-baseline gap-2">
-                <span className="text-base font-bold text-neutral-900">
-                  {formatInrFromPaise(product.pricePaise)}
-                </span>
-                {product.compareAtPricePaise != null &&
-                  product.compareAtPricePaise > product.pricePaise && (
-                    <span className="text-xs text-neutral-400 line-through">
-                      {formatInrFromPaise(product.compareAtPricePaise)}
-                    </span>
-                  )}
+            </div>
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="font-medium">Protected Payments</p>
+                <p className="text-xs text-muted-foreground">Atomic inventory &amp; auditable ledger</p>
               </div>
-            </Link>
-          ))}
+            </div>
+            <div className="flex items-center gap-3">
+              <Truck className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="font-medium">Live Suborder Tracking</p>
+                <p className="text-xs text-muted-foreground">Independent tracking per merchant</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-    </main>
+
+      <main id="catalog" className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="mb-6 flex items-center justify-between">
+          <h2 className="text-xl font-semibold tracking-tight">
+            Marketplace Catalogue ({catalogItems.length})
+          </h2>
+        </div>
+        <MarketplaceCatalog items={catalogItems} showMerchantFilter />
+      </main>
+    </StorefrontShell>
   );
 }

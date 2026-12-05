@@ -1,7 +1,12 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export function AddToCartButton({
   productId,
@@ -10,14 +15,13 @@ export function AddToCartButton({
   productId: string;
   disabled?: boolean;
 }) {
+  const router = useRouter();
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(false);
   const [added, setAdded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleAdd() {
     setLoading(true);
-    setError(null);
     setAdded(false);
 
     try {
@@ -28,12 +32,14 @@ export function AddToCartButton({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.message ?? 'Could not add item to cart');
+        toast.error(data.message ?? 'Could not add item to cart');
       } else {
         setAdded(true);
+        toast.success('Added to cart');
+        router.refresh();
       }
     } catch {
-      setError('Network error.');
+      toast.error('Network error.');
     } finally {
       setLoading(false);
     }
@@ -41,30 +47,26 @@ export function AddToCartButton({
 
   return (
     <div className="mt-6 space-y-3">
-      <div className="flex items-center gap-3">
-        <input
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
           type="number"
           min={1}
           max={50}
           value={quantity}
           onChange={(e) => setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
-          className="w-20 rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+          className="w-20"
+          aria-label="Quantity"
         />
-        <button
-          type="button"
-          disabled={disabled || loading}
-          onClick={handleAdd}
-          className="rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-        >
+        <Button type="button" size="lg" disabled={disabled || loading} onClick={handleAdd}>
+          <ShoppingCart className="h-4 w-4" />
           {disabled ? 'Out of Stock' : loading ? 'Adding...' : 'Add to Cart'}
-        </button>
+        </Button>
         {added && (
-          <Link href="/cart" className="text-sm font-medium text-emerald-700 hover:underline">
-            Added! View Cart →
-          </Link>
+          <Button variant="outline" size="lg" asChild>
+            <Link href="/cart">View Cart →</Link>
+          </Button>
         )}
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
 }
