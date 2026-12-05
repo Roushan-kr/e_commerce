@@ -21,7 +21,6 @@ import {
   LogOut,
   MapPin,
   Menu,
-  Moon,
   Package,
   PanelLeft,
   Receipt,
@@ -30,7 +29,6 @@ import {
   ShoppingBag,
   Star,
   Store,
-  Sun,
   Tag,
   Truck,
   User,
@@ -39,7 +37,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 export type NavIconName =
   | 'overview'
@@ -113,23 +111,6 @@ export function ConsoleShell({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const isDark = document.documentElement.classList.contains('dark');
-    setDark(isDark);
-  }, []);
-
-  function toggleTheme() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle('dark', next);
-    try {
-      localStorage.setItem('theme', next ? 'dark' : 'light');
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -277,25 +258,16 @@ export function ConsoleShell({
 
           <div className="flex items-center gap-2">
             {externalLink && (
-              <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-                <a href={externalLink.href} target="_blank" rel="noreferrer">
-                  {externalLink.label}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </Button>
+              <>
+                <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
+                  <a href={externalLink.href} target="_blank" rel="noreferrer">
+                    {externalLink.label}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+                <Separator orientation="vertical" className="hidden h-5 sm:block" />
+              </>
             )}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Toggle theme"
-              onClick={toggleTheme}
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </Button>
-
-            <Separator orientation="vertical" className="h-5" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
