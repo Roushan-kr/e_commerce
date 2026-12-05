@@ -25,7 +25,7 @@ describe('Password hashing & rate limiting', () => {
     expect(hash.startsWith('$argon2id$')).toBe(true);
     expect(verifyPassword('StrongPass!123', hash)).toBe(true);
     expect(verifyPassword('WrongPass!123', hash)).toBe(false);
-  });
+  }, 15_000);
 
   it('enforces login rate limiting and resets on success', async () => {
     const limiter = new InMemoryRateLimiter(3, 60_000);

@@ -34,6 +34,10 @@ const envSchema = z.object({
   SHIPROCKET_EMAIL: z.string().optional(),
   SHIPROCKET_PASSWORD: z.string().optional(),
   SHIPROCKET_WEBHOOK_SECRET: z.string().optional(),
+  SUPPORT_EMAIL: z.string().email().default('support@example.com'),
+  SUPPORT_PHONE: z.string().default('+91-80-0000-0000'),
+  GRIEVANCE_OFFICER_NAME: z.string().default('Grievance Officer'),
+  GRIEVANCE_OFFICER_EMAIL: z.string().email().default('grievance@example.com'),
 });
 
 export type Env = z.infer<typeof envSchema>;
