@@ -14,3 +14,20 @@ f491a47 — chore(workspace): initialize pnpm workspace and config package (pack
 
   
 09c9f8f — feat(web): add Next.js multi-tenant storefront and health API (apps/web/)
+
+25330a0 — docs(repo): add commit history reference (docs/commits.md)
+
+  
+238997c — feat(db): extend schema for auth, merchant profiles, and products (packages/db/, pnpm-lock.yaml)
+
+  
+2418907 — feat(auth): add Argon2id hashing, sessions, rate limiter, and RBAC (packages/auth/)
+
+  
+a424858 — feat(tenancy): filter storefront queries by active product status (packages/tenancy/)
+
+  
+d39dcf2 — feat(admin): add auth APIs and platform owner merchant onboarding (apps/web/src/lib/, apps/web/src/components/, apps/web/src/app/api/auth/, apps/web/src/app/api/admin/, apps/web/src/app/admin/)
+
+  
+8e9565a — feat(dashboard): add merchant dashboard, product CRUD, and storefront detail (apps/web/src/app/api/dashboard/, apps/web/src/app/dashboard/, apps/web/src/app/products/, apps/web/src/app/page.tsx)
