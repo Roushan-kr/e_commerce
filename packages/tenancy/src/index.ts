@@ -103,7 +103,7 @@ export async function getMerchantProducts(db: Database, merchantId: string): Pro
   return db
     .select()
     .from(products)
-    .where(and(eq(products.merchantId, merchantId), eq(products.isActive, true)))
+    .where(and(eq(products.merchantId, merchantId), eq(products.status, 'active')))
     .orderBy(desc(products.createdAt));
 }
 
@@ -122,7 +122,7 @@ export async function getMerchantProductBySlug(
       and(
         eq(products.merchantId, merchantId),
         eq(products.slug, slug),
-        eq(products.isActive, true),
+        eq(products.status, 'active'),
       ),
     )
     .limit(1);
@@ -151,6 +151,37 @@ export async function getMarketplaceProducts(db: Database): Promise<MarketplaceP
     })
     .from(products)
     .innerJoin(merchants, eq(products.merchantId, merchants.id))
-    .where(and(eq(merchants.status, 'APPROVED'), eq(products.isActive, true)))
+    .where(and(eq(merchants.status, 'APPROVED'), eq(products.status, 'active')))
     .orderBy(desc(products.createdAt));
+}
+
+/**
+ * Returns a single active product on the central marketplace only if its merchant is APPROVED.
+ */
+export async function getMarketplaceProductBySlug(
+  db: Database,
+  slug: string,
+): Promise<MarketplaceProductRow | null> {
+  const rows = await db
+    .select({
+      product: products,
+      merchant: {
+        id: merchants.id,
+        name: merchants.name,
+        slug: merchants.slug,
+        brandPrimaryColor: merchants.brandPrimaryColor,
+      },
+    })
+    .from(products)
+    .innerJoin(merchants, eq(products.merchantId, merchants.id))
+    .where(
+      and(
+        eq(products.slug, slug),
+        eq(products.status, 'active'),
+        eq(merchants.status, 'APPROVED'),
+      ),
+    )
+    .limit(1);
+
+  return rows[0] ?? null;
 }
