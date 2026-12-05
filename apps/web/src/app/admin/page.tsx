@@ -53,12 +53,18 @@ export default async function AdminOverviewPage() {
         </div>
       </section>
 
-      <div className="mt-8">
+      <div className="mt-8 flex flex-wrap gap-3">
         <Link
           href="/admin/merchants"
           className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
         >
           Manage All Merchants →
+        </Link>
+        <Link
+          href="/admin/ledger"
+          className="inline-flex items-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Platform Ledger →
         </Link>
       </div>
     </main>

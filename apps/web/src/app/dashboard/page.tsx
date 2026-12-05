@@ -82,6 +82,12 @@ export default async function MerchantDashboardPage() {
           Manage Orders →
         </Link>
         <Link
+          href="/dashboard/ledger"
+          className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
+        >
+          Financial Ledger →
+        </Link>
+        <Link
           href="/dashboard/settings"
           className="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium hover:bg-neutral-100"
         >

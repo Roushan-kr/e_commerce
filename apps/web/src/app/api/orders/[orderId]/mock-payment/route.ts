@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { getServerCartIdentity, handleApiError } from '@/lib/auth';
-import { simulateMockPayment } from '@ecommerce/commerce';
 import { getDb } from '@ecommerce/db';
+import { initiateOrderPayment, verifyAndSettlePayment } from '@ecommerce/payments';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -24,14 +25,20 @@ export async function POST(
     }
 
     const identity = await getServerCartIdentity();
-    const order = await simulateMockPayment(
-      getDb(),
+    const db = getDb();
+    const { attempt } = await initiateOrderPayment(db, {
       orderId,
-      parsed.data.outcome,
+      idempotencyKey: `mock_${orderId}_${randomUUID()}`,
       identity,
-    );
+    });
 
-    return NextResponse.json({ order });
+    const settled = await verifyAndSettlePayment(db, {
+      paymentAttemptId: attempt.id,
+      identity,
+      simulateOutcome: parsed.data.outcome === 'paid' ? 'succeeded' : 'failed',
+    });
+
+    return NextResponse.json({ order: settled.order, attempt: settled.attempt });
   } catch (err) {
     return handleApiError(err);
   }

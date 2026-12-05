@@ -31,3 +31,17 @@ d39dcf2 — feat(admin): add auth APIs and platform owner merchant onboarding (a
 
   
 8e9565a — feat(dashboard): add merchant dashboard, product CRUD, and storefront detail (apps/web/src/app/api/dashboard/, apps/web/src/app/dashboard/, apps/web/src/app/products/, apps/web/src/app/page.tsx)
+
+b04b868 — feat(db): add cart, order, and inventory reservation schemas (packages/db/, pnpm-lock.yaml)
+
+  
+fe88ae4 — feat(commerce): add cart, inventory, checkout, commission, and order services (packages/commerce/)
+
+  
+22ad1bd — feat(cart): add cart APIs, guest cart merge, and cart UI (apps/web/src/app/api/cart/, apps/web/src/app/cart/, apps/web/src/components/add-to-cart-button.tsx, storefront links)
+
+  
+0061454 — feat(checkout): add multi-merchant checkout, mock payment, and customer orders (apps/web/src/app/api/checkout/, apps/web/src/app/api/orders/, apps/web/src/app/checkout/, apps/web/src/app/orders/)
+
+  
+383ecdc — feat(dashboard): add merchant suborder management UI and APIs (apps/web/src/app/api/dashboard/orders/, apps/web/src/app/dashboard/orders/, commits.md)

@@ -14,6 +14,8 @@ import {
   hashGuestCartToken,
 } from '@ecommerce/commerce';
 import { getDb } from '@ecommerce/db';
+import { LedgerError } from '@ecommerce/ledger';
+import { PaymentError } from '@ecommerce/payments';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { NextResponse } from 'next/server';
@@ -70,10 +72,16 @@ export async function getServerCartIdentity(): Promise<CartIdentity> {
 }
 
 export function handleApiError(err: unknown): NextResponse {
-  if (err instanceof AuthError || err instanceof CommerceError) {
+  if (err instanceof AuthError || err instanceof CommerceError || err instanceof PaymentError) {
     return NextResponse.json(
       { error: err.code, message: err.message },
       { status: err.statusCode },
+    );
+  }
+  if (err instanceof LedgerError) {
+    return NextResponse.json(
+      { error: err.code, message: err.message },
+      { status: 400 },
     );
   }
   console.error('Unhandled API error:', err);
