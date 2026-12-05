@@ -1,53 +1,79 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listMerchantTickets } from '@ecommerce/support';
-import Link from 'next/link';
+import { LifeBuoy } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantSupportPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const tickets = await listMerchantTickets(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Assigned Support Tickets ({tickets.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Support Tickets (${tickets.length})`}
+        description="Customer inquiries and order issues assigned to your store."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Support' }]}
+      />
 
       {tickets.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-sm text-neutral-600">
-          No support tickets assigned to your store.
-        </div>
+        <EmptyState
+          icon={LifeBuoy}
+          title="No support tickets assigned"
+          description="Customer support tickets related to your store will appear here."
+        />
       ) : (
-        <div className="space-y-3">
-          {tickets.map((t) => (
-            <div
-              key={t.id}
-              className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-5 text-sm"
-            >
-              <div>
-                <p className="font-semibold">
-                  {t.ticketReference} — {t.subject}
-                </p>
-                <p className="text-xs text-neutral-500">
-                  Category: {t.category} · Priority: {t.priority}
-                </p>
-              </div>
-              <span className="rounded bg-neutral-100 px-2.5 py-0.5 text-xs uppercase">
-                {t.status}
-              </span>
-            </div>
-          ))}
-        </div>
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Reference</TableHead>
+                <TableHead>Subject</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tickets.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell className="font-mono text-xs font-medium">
+                    {t.ticketReference}
+                  </TableCell>
+                  <TableCell className="font-medium">{t.subject}</TableCell>
+                  <TableCell className="capitalize">{t.category.replace(/_/g, ' ')}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {t.priority}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={t.status} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       )}
-    </main>
+    </MerchantShell>
   );
 }

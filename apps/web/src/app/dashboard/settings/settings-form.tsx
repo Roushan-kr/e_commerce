@@ -1,7 +1,13 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 interface SettingsFormProps {
   initial: {
@@ -21,13 +27,11 @@ export function SettingsForm({ initial }: SettingsFormProps) {
   const [contactPhone, setContactPhone] = useState(initial.contactPhone);
   const [brandPrimaryColor, setBrandPrimaryColor] = useState(initial.brandPrimaryColor);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setMessage(null);
     setError(null);
 
     try {
@@ -46,7 +50,7 @@ export function SettingsForm({ initial }: SettingsFormProps) {
       if (!res.ok) {
         setError(data.message ?? 'Failed to save settings');
       } else {
-        setMessage('Store settings updated.');
+        toast.success('Store settings updated');
         router.refresh();
       }
     } catch {
@@ -57,77 +61,80 @@ export function SettingsForm({ initial }: SettingsFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      {message && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      )}
+    <Card>
+      <CardHeader>
+        <CardTitle>Store Profile &amp; Branding</CardTitle>
+        <CardDescription>Customize how your independent storefront appears to shoppers</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+              {error}
+            </div>
+          )}
 
-      <div>
-        <label className="block text-sm font-medium text-neutral-700">Store Name *</label>
-        <input
-          type="text"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-      </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="store-name">Store Name *</Label>
+            <Input
+              id="store-name"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
 
-      <div>
-        <label className="block text-sm font-medium text-neutral-700">Store Description</label>
-        <textarea
-          rows={3}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-      </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="store-desc">Store Description</Label>
+            <Textarea
+              id="store-desc"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Contact Email</label>
-          <input
-            type="email"
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-neutral-700">Contact Phone</label>
-          <input
-            type="text"
-            value={contactPhone}
-            onChange={(e) => setContactPhone(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-          />
-        </div>
-      </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="contact-email">Contact Email</Label>
+              <Input
+                id="contact-email"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="contact-phone">Contact Phone</Label>
+              <Input
+                id="contact-phone"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+              />
+            </div>
+          </div>
 
-      <div>
-        <label className="block text-sm font-medium text-neutral-700">Brand Primary Color</label>
-        <input
-          type="color"
-          value={brandPrimaryColor}
-          onChange={(e) => setBrandPrimaryColor(e.target.value)}
-          className="mt-1 h-10 w-20 rounded border border-neutral-300"
-        />
-      </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="brand-color">Brand Primary Color</Label>
+            <div className="flex items-center gap-3">
+              <input
+                id="brand-color"
+                type="color"
+                value={brandPrimaryColor}
+                onChange={(e) => setBrandPrimaryColor(e.target.value)}
+                className="h-9 w-16 cursor-pointer rounded-md border border-input bg-card p-1"
+              />
+              <span className="font-mono text-xs text-muted-foreground">{brandPrimaryColor}</span>
+            </div>
+          </div>
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-      >
-        {saving ? 'Saving...' : 'Save Settings'}
-      </button>
-    </form>
+          <div className="flex justify-end border-t border-border pt-4">
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Settings'}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,7 +1,22 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
 import { formatInrFromPaise } from '@/lib/money';
+import { getEnv } from '@ecommerce/config';
 import { count, desc, eq, getDb, products } from '@ecommerce/db';
+import { Package, Plus } from 'lucide-react';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +28,8 @@ export default async function MerchantProductsPage({
 }: {
   searchParams: Promise<{ page?: string }>;
 }) {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const resolvedParams = await searchParams;
   const page = Math.max(1, Number.parseInt(resolvedParams.page ?? '1', 10) || 1);
   const offset = (page - 1) * PAGE_SIZE;
@@ -34,96 +50,103 @@ export default async function MerchantProductsPage({
 
   const total = Number(totalRow?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Products ({total})</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/products/new"
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            + New Product
-          </Link>
-          <LogoutButton redirectTo="/dashboard/login" />
-        </div>
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Products (${total})`}
+        description="Manage your store catalogue, pricing, SKUs, and inventory stock."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Products' }]}
+        actions={
+          <Button asChild>
+            <Link href="/dashboard/products/new">
+              <Plus className="h-4 w-4" />
+              New Product
+            </Link>
+          </Button>
+        }
+      />
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-neutral-600">
-          No products yet. Create your first product to get started.
-        </div>
+        <EmptyState
+          icon={Package}
+          title="No products yet"
+          description="Create your first product to start selling on your storefront and the central marketplace."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/products/new">Create Product</Link>
+            </Button>
+          }
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">SKU</th>
-                <th className="px-4 py-3">Price</th>
-                <th className="px-4 py-3">Stock</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {rows.map((p) => (
-                <tr key={p.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-3 font-medium">{p.title}</td>
-                  <td className="px-4 py-3 text-neutral-600">{p.sku ?? '—'}</td>
-                  <td className="px-4 py-3">{formatInrFromPaise(p.pricePaise)}</td>
-                  <td className="px-4 py-3">{p.stockQuantity}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium uppercase">
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/dashboard/products/${p.id}`}
-                      className="font-medium text-neutral-900 hover:underline"
-                    >
-                      Edit
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>SKU</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>Stock</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((p) => {
+                const available = Math.max(0, p.stockQuantity - p.reservedQuantity);
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-medium">{p.title}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {p.sku ?? '—'}
+                    </TableCell>
+                    <TableCell className="tabular-nums font-medium">
+                      {formatInrFromPaise(p.pricePaise)}
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {available}
+                      {p.reservedQuantity > 0 && (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          ({p.reservedQuantity} reserved)
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={p.status} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/dashboard/products/${p.id}`}>Edit</Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-between text-sm">
+        <div className="mt-5 flex items-center justify-between text-sm text-muted-foreground">
           <span>
             Page {page} of {totalPages}
           </span>
           <div className="flex gap-2">
             {page > 1 && (
-              <Link
-                href={`/dashboard/products?page=${page - 1}`}
-                className="rounded border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-100"
-              >
-                Previous
-              </Link>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/dashboard/products?page=${page - 1}`}>Previous</Link>
+              </Button>
             )}
             {page < totalPages && (
-              <Link
-                href={`/dashboard/products?page=${page + 1}`}
-                className="rounded border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-100"
-              >
-                Next
-              </Link>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/dashboard/products?page=${page + 1}`}>Next</Link>
+              </Button>
             )}
           </div>
         </div>
       )}
-    </main>
+    </MerchantShell>
   );
 }

@@ -1,57 +1,72 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listCoupons } from '@ecommerce/promotions';
-import Link from 'next/link';
+import { Tag } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantPromotionsPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const list = await listCoupons(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Store Promotions ({list.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Store Promotions (${list.length})`}
+        description="Manage merchant-funded coupon codes and track redemptions."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Promotions' }]}
+      />
 
       {list.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-sm text-neutral-600">
-          No merchant-funded coupons created yet.
-        </div>
+        <EmptyState
+          icon={Tag}
+          title="No merchant-funded coupons yet"
+          description="Coupons created for your store will appear here."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Redemptions</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Code</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Redemptions</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {list.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3 font-mono font-semibold">{c.code}</td>
-                  <td className="px-4 py-3">{c.discountType}</td>
-                  <td className="px-4 py-3">
+                <TableRow key={c.id}>
+                  <TableCell className="font-mono font-semibold">{c.code}</TableCell>
+                  <TableCell className="capitalize">{c.discountType}</TableCell>
+                  <TableCell className="tabular-nums">
                     {c.currentRedemptions} / {c.maxTotalRedemptions ?? '∞'}
-                  </td>
-                  <td className="px-4 py-3 uppercase text-xs">{c.status}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={c.status} />
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
-    </main>
+    </MerchantShell>
   );
 }

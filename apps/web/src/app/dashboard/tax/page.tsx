@@ -1,109 +1,116 @@
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { KpiCard } from '@/components/shared/kpi-card';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { requireMerchantPage } from '@/lib/auth';
+import { formatInrFromPaise } from '@/lib/money';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import {
   DRAFT_REPORT_DISCLAIMER,
   generateTaxSummaryReport,
   getMerchantTaxProfile,
 } from '@ecommerce/tax';
-import Link from 'next/link';
-import { requireMerchantPage } from '@/lib/auth';
+import { FileSpreadsheet, Landmark, Receipt, ShieldAlert } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
-function formatInr(paise: number): string {
-  return `₹${(paise / 100).toFixed(2)}`;
-}
-
 export default async function MerchantTaxDashboardPage() {
-  const ctx = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const db = getDb();
 
   const [profile, report] = await Promise.all([
-    getMerchantTaxProfile(db, ctx.session.merchantMembership!.merchantId, {
-      actorUserId: ctx.session.user.id,
+    getMerchantTaxProfile(db, membership.merchantId, {
+      actorUserId: session.user.id,
       includeSensitive: false,
     }),
     generateTaxSummaryReport(db, {
-      merchantId: ctx.session.merchantMembership!.merchantId,
+      merchantId: membership.merchantId,
     }),
   ]);
 
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
+
   return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tax &amp; GST Profile</h1>
-          <p className="mt-1 text-sm text-amber-800">{DRAFT_REPORT_DISCLAIMER}</p>
-        </div>
-        <Link
-          href="/dashboard"
-          className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Back to Dashboard
-        </Link>
-      </div>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title="Tax & GST Profile"
+        description={DRAFT_REPORT_DISCLAIMER}
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Tax & Invoices' }]}
+        actions={profile ? <StatusBadge status={profile.verificationStatus} /> : undefined}
+      />
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-semibold text-slate-900">Registered Tax Profile</h2>
-        {profile ? (
-          <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-slate-500">Legal Business Name</dt>
-              <dd className="font-medium text-slate-900">{profile.legalBusinessName}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">State / Code</dt>
-              <dd className="font-medium text-slate-900">
-                {profile.state} ({profile.stateCode})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Registration</dt>
-              <dd className="font-medium text-slate-900">
-                {profile.registrationType} ({profile.gstRegistrationStatus})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Invoice Prefix</dt>
-              <dd className="font-medium text-slate-900">{profile.invoicePrefix}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Verification</dt>
-              <dd className="font-medium text-slate-900">{profile.verificationStatus}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="mt-2 text-sm text-slate-500">
-            No tax profile configured yet. Use `/api/dashboard/tax/profile` to configure GSTIN, state code, and invoice prefix.
-          </p>
-        )}
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          label="Taxable Sales"
+          value={formatInrFromPaise(report.totals.grossTaxablePaise)}
+          icon={FileSpreadsheet}
+        />
+        <KpiCard
+          label="Output GST"
+          value={formatInrFromPaise(
+            report.totals.cgstPaise + report.totals.sgstPaise + report.totals.igstPaise,
+          )}
+          hint="CGST + SGST + IGST"
+          icon={Receipt}
+        />
+        <KpiCard
+          label="TCS Withheld"
+          value={formatInrFromPaise(report.totals.tcsPayablePaise)}
+          icon={Landmark}
+        />
+        <KpiCard
+          label="TDS Withheld"
+          value={formatInrFromPaise(report.totals.tdsPayablePaise)}
+          icon={ShieldAlert}
+        />
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">Taxable Sales</div>
-          <div className="mt-1 text-xl font-semibold text-slate-900">
-            {formatInr(report.totals.grossTaxablePaise)}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">Output GST</div>
-          <div className="mt-1 text-xl font-semibold text-slate-900">
-            {formatInr(report.totals.cgstPaise + report.totals.sgstPaise + report.totals.igstPaise)}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">TCS Withheld</div>
-          <div className="mt-1 text-xl font-semibold text-slate-900">
-            {formatInr(report.totals.tcsPayablePaise)}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">TDS Withheld</div>
-          <div className="mt-1 text-xl font-semibold text-slate-900">
-            {formatInr(report.totals.tdsPayablePaise)}
-          </div>
-        </div>
-      </section>
-    </main>
+      <Card>
+        <CardHeader>
+          <CardTitle>Registered Tax Profile</CardTitle>
+          <CardDescription>Seller GSTIN, state code, and invoice numbering configuration</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {profile ? (
+            <dl className="grid gap-4 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Legal Business Name</dt>
+                <dd className="mt-1 font-medium">{profile.legalBusinessName}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">State / Code</dt>
+                <dd className="mt-1 font-medium">
+                  {profile.state} ({profile.stateCode})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Registration</dt>
+                <dd className="mt-1 font-medium">
+                  {profile.registrationType} ({profile.gstRegistrationStatus})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Invoice Prefix</dt>
+                <dd className="mt-1 font-mono text-xs font-medium">{profile.invoicePrefix}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Verification</dt>
+                <dd className="mt-1">
+                  <StatusBadge status={profile.verificationStatus} />
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No tax profile configured yet. Use <code>/api/dashboard/tax/profile</code> to
+              configure GSTIN, state code, and invoice prefix.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </MerchantShell>
   );
 }

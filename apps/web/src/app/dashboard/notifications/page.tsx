@@ -1,41 +1,49 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listMerchantNotifications } from '@ecommerce/notifications';
-import Link from 'next/link';
+import { Bell } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantNotificationsPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const list = await listMerchantNotifications(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Store Notifications ({list.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Store Notifications (${list.length})`}
+        description="Operational alerts for new orders, shipments, and reviews."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Notifications' }]}
+      />
 
       {list.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-sm text-neutral-600">
-          No notifications yet.
-        </div>
+        <EmptyState
+          icon={Bell}
+          title="No notifications yet"
+          description="Store operational alerts will appear here."
+        />
       ) : (
         <div className="space-y-3">
           {list.map((n) => (
-            <div key={n.id} className="rounded-xl border border-neutral-200 bg-white p-4 text-sm">
-              <p className="font-semibold">{n.title}</p>
-              <p className="mt-1 text-neutral-600">{n.body}</p>
-            </div>
+            <Card key={n.id}>
+              <CardHeader className="pb-2">
+                <CardTitle>{n.title}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{n.body}</p>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
-    </main>
+    </MerchantShell>
   );
 }

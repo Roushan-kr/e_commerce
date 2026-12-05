@@ -1,13 +1,16 @@
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { PageHeader } from '@/components/shared/page-header';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { eq, getDb, merchants } from '@ecommerce/db';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SettingsForm } from './settings-form';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantSettingsPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const db = getDb();
 
   const [merchant] = await db
@@ -20,24 +23,26 @@ export default async function MerchantSettingsPage() {
     notFound();
   }
 
-  return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-          ← Back to Dashboard
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Store Settings</h1>
-      </div>
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
-      <SettingsForm
-        initial={{
-          name: merchant.name,
-          description: merchant.description ?? '',
-          contactEmail: merchant.contactEmail ?? '',
-          contactPhone: merchant.contactPhone ?? '',
-          brandPrimaryColor: merchant.brandPrimaryColor,
-        }}
+  return (
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title="Store Settings"
+        description="Update your storefront profile, contact information, and brand color."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Store Settings' }]}
       />
-    </main>
+      <div className="max-w-3xl">
+        <SettingsForm
+          initial={{
+            name: merchant.name,
+            description: merchant.description ?? '',
+            contactEmail: merchant.contactEmail ?? '',
+            contactPhone: merchant.contactPhone ?? '',
+            brandPrimaryColor: merchant.brandPrimaryColor,
+          }}
+        />
+      </div>
+    </MerchantShell>
   );
 }

@@ -1,7 +1,10 @@
+import { MerchantShell } from '@/components/layout/merchant-shell';
 import { ProductForm } from '@/components/product-form';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { and, eq, getDb, products } from '@ecommerce/db';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +14,9 @@ export default async function EditProductPage({
 }: {
   params: Promise<{ productId: string }>;
 }) {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
   const { productId } = await params;
+  const env = getEnv();
   const db = getDb();
 
   const [product] = await db
@@ -25,30 +29,38 @@ export default async function EditProductPage({
     notFound();
   }
 
-  return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/dashboard/products" className="text-sm text-neutral-500 hover:underline">
-          ← Back to Products
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Edit Product: {product.title}</h1>
-      </div>
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
-      <ProductForm
-        mode="edit"
-        initialData={{
-          id: product.id,
-          title: product.title,
-          slug: product.slug,
-          sku: product.sku ?? '',
-          description: product.description ?? '',
-          pricePaise: product.pricePaise,
-          compareAtPricePaise: product.compareAtPricePaise,
-          stockQuantity: product.stockQuantity,
-          status: product.status,
-          images: product.images,
-        }}
+  return (
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Edit: ${product.title}`}
+        description={`SKU: ${product.sku ?? '—'} · Slug: ${product.slug}`}
+        breadcrumbs={[
+          { label: 'Overview', href: '/dashboard' },
+          { label: 'Products', href: '/dashboard/products' },
+          { label: product.title },
+        ]}
+        actions={<StatusBadge status={product.status} />}
       />
-    </main>
+
+      <div className="max-w-3xl">
+        <ProductForm
+          mode="edit"
+          initialData={{
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            sku: product.sku ?? '',
+            description: product.description ?? '',
+            pricePaise: product.pricePaise,
+            compareAtPricePaise: product.compareAtPricePaise,
+            stockQuantity: product.stockQuantity,
+            status: product.status,
+            images: product.images,
+          }}
+        />
+      </div>
+    </MerchantShell>
   );
 }

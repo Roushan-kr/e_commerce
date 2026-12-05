@@ -1,7 +1,12 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 export function PickupAddressForm() {
   const router = useRouter();
@@ -44,84 +49,98 @@ export function PickupAddressForm() {
     setCity('');
     setState('');
     setPostalCode('');
+    toast.success('Pickup address added');
     router.refresh();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-      <h2 className="text-lg font-semibold">Add Pickup Address</h2>
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <input
-          type="text"
-          required
-          placeholder="Contact Name"
-          value={contactName}
-          onChange={(e) => setContactName(e.target.value)}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          required
-          placeholder="Contact Phone"
-          value={contactPhone}
-          onChange={(e) => setContactPhone(e.target.value)}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-      </div>
-      <input
-        type="text"
-        required
-        placeholder="Address Line 1"
-        value={addressLine1}
-        onChange={(e) => setAddressLine1(e.target.value)}
-        className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-      />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <input
-          type="text"
-          required
-          placeholder="City"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          required
-          placeholder="State"
-          value={state}
-          onChange={(e) => setState(e.target.value)}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          required
-          placeholder="PIN Code (6 digits)"
-          value={postalCode}
-          onChange={(e) => setPostalCode(e.target.value)}
-          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={isDefault}
-          onChange={(e) => setIsDefault(e.target.checked)}
-        />
-        Set as default pickup address
-      </label>
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-      >
-        {saving ? 'Saving...' : 'Add Pickup Address'}
-      </button>
-    </form>
+    <Card>
+      <CardHeader>
+        <CardTitle>Add Pickup Address</CardTitle>
+        <CardDescription>Warehouses or dispatch hubs used for courier pickup</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+              {error}
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="pa-name">Contact Name</Label>
+              <Input
+                id="pa-name"
+                required
+                placeholder="Main Warehouse"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pa-phone">Contact Phone</Label>
+              <Input
+                id="pa-phone"
+                required
+                placeholder="9876543210"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pa-line1">Address Line 1</Label>
+            <Input
+              id="pa-line1"
+              required
+              placeholder="Plot 12, Industrial Area"
+              value={addressLine1}
+              onChange={(e) => setAddressLine1(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="pa-city">City</Label>
+              <Input
+                id="pa-city"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pa-state">State</Label>
+              <Input
+                id="pa-state"
+                required
+                value={state}
+                onChange={(e) => setState(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pa-pin">PIN Code</Label>
+              <Input
+                id="pa-pin"
+                required
+                placeholder="560100"
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isDefault}
+              onChange={(e) => setIsDefault(e.target.checked)}
+            />
+            Set as default pickup address
+          </label>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Saving...' : 'Add Pickup Address'}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

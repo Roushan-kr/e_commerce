@@ -1,8 +1,11 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { Button } from '@/components/ui/button';
 import type { MerchantOrderStatus } from '@ecommerce/db';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 const ALLOWED: Record<MerchantOrderStatus, MerchantOrderStatus[]> = {
   pending: ['confirmed', 'cancelled'],
@@ -21,16 +24,16 @@ export function SuborderStatusActions({
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const nextOptions = ALLOWED[currentStatus] ?? [];
   if (nextOptions.length === 0) {
-    return <p className="text-sm text-neutral-500">No further status transitions available.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">No further status transitions available.</p>
+    );
   }
 
   async function transition(status: MerchantOrderStatus) {
     setLoading(true);
-    setError(null);
     const res = await fetch(`/api/dashboard/orders/${orderId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -39,28 +42,39 @@ export function SuborderStatusActions({
     const data = await res.json().catch(() => ({}));
     setLoading(false);
     if (!res.ok) {
-      setError(data.message ?? 'Failed to update status');
+      toast.error(data.message ?? 'Failed to update status');
       return;
     }
+    toast.success(`Order marked as ${status}`);
     router.refresh();
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-3">
-        {nextOptions.map((status) => (
-          <button
+    <div className="flex flex-wrap gap-3">
+      {nextOptions.map((status) =>
+        status === 'cancelled' ? (
+          <ConfirmDialog
+            key={status}
+            triggerLabel="Cancel Suborder"
+            triggerVariant="destructive"
+            title="Cancel this merchant suborder?"
+            description="Cancelling this suborder cannot be undone from the dashboard."
+            confirmLabel="Cancel Suborder"
+            disabled={loading}
+            onConfirm={() => transition(status)}
+          />
+        ) : (
+          <Button
             key={status}
             type="button"
             disabled={loading}
             onClick={() => transition(status)}
-            className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium capitalize text-white hover:bg-neutral-800 disabled:opacity-50"
+            className="capitalize"
           >
             Mark as {status}
-          </button>
-        ))}
-      </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+          </Button>
+        ),
+      )}
     </div>
   );
 }

@@ -1,64 +1,90 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listMerchantShipments } from '@ecommerce/shipping';
+import { Truck } from 'lucide-react';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantShippingPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const rows = await listMerchantShipments(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Shipments ({rows.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Shipments (${rows.length})`}
+        description="Track AWBs, schedule pickups, download shipping labels, and resolve NDRs."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Shipping' }]}
+        actions={
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/settings/pickup-addresses">Pickup Addresses</Link>
+          </Button>
+        }
+      />
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-neutral-600">
-          No shipments created yet. Open a paid order under Orders to create a shipment.
-        </div>
+        <EmptyState
+          icon={Truck}
+          title="No shipments created yet"
+          description="Open any paid order under Orders to calculate rates and create a shipment."
+          action={
+            <Button asChild>
+              <Link href="/dashboard/orders">Go to Orders</Link>
+            </Button>
+          }
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="px-4 py-3">Suborder</th>
-                <th className="px-4 py-3">Courier</th>
-                <th className="px-4 py-3">AWB</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Suborder</TableHead>
+                <TableHead>Courier</TableHead>
+                <TableHead>AWB</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map(({ shipment, merchantOrderNumber }) => (
-                <tr key={shipment.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-3 font-medium">{merchantOrderNumber}</td>
-                  <td className="px-4 py-3">{shipment.courierName ?? shipment.provider}</td>
-                  <td className="px-4 py-3 font-mono text-xs">{shipment.awbCode ?? 'Pending'}</td>
-                  <td className="px-4 py-3 uppercase text-xs">{shipment.status}</td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/dashboard/shipping/${shipment.id}`}
-                      className="font-medium text-neutral-900 hover:underline"
-                    >
-                      Manage
-                    </Link>
-                  </td>
-                </tr>
+                <TableRow key={shipment.id}>
+                  <TableCell className="font-mono text-xs font-medium">
+                    {merchantOrderNumber}
+                  </TableCell>
+                  <TableCell>{shipment.courierName ?? shipment.provider}</TableCell>
+                  <TableCell className="font-mono text-xs">{shipment.awbCode ?? 'Pending'}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={shipment.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link href={`/dashboard/shipping/${shipment.id}`}>Manage</Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
-    </main>
+    </MerchantShell>
   );
 }

@@ -1,54 +1,64 @@
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listMerchantPickupAddresses } from '@ecommerce/shipping';
-import Link from 'next/link';
+import { MapPin } from 'lucide-react';
 import { PickupAddressForm } from './pickup-address-form';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PickupAddressesPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const addresses = await listMerchantPickupAddresses(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-          ← Back to Dashboard
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">Pickup Addresses</h1>
-      </div>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title="Pickup Addresses"
+        description="Manage dispatch locations used for shipping rate calculation and carrier pickups."
+        breadcrumbs={[
+          { label: 'Overview', href: '/dashboard' },
+          { label: 'Pickup Addresses' },
+        ]}
+      />
 
-      <div className="space-y-6">
-        <div className="space-y-3">
-          {addresses.length === 0 ? (
-            <p className="text-sm text-neutral-600">No pickup addresses configured yet.</p>
-          ) : (
-            addresses.map((addr) => (
-              <div
-                key={addr.id}
-                className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-5 text-sm"
-              >
-                <div>
-                  <p className="font-semibold">
-                    {addr.contactName} ({addr.contactPhone})
-                    {addr.isDefault && (
-                      <span className="ml-2 rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">
-                        Default
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-neutral-600">
-                    {addr.addressLine1}, {addr.city}, {addr.state} {addr.postalCode}
-                  </p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+      <div className="max-w-3xl space-y-6">
+        {addresses.length === 0 ? (
+          <EmptyState
+            icon={MapPin}
+            title="No pickup addresses configured"
+            description="Add a warehouse or dispatch address below to enable shipping."
+          />
+        ) : (
+          <div className="space-y-3">
+            {addresses.map((addr) => (
+              <Card key={addr.id}>
+                <CardContent className="flex items-start justify-between gap-4 p-5 text-sm">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold">{addr.contactName}</p>
+                      <span className="text-muted-foreground">({addr.contactPhone})</span>
+                      {addr.isDefault && <Badge variant="success">Default</Badge>}
+                    </div>
+                    <p className="mt-1 text-muted-foreground">
+                      {addr.addressLine1}, {addr.city}, {addr.state} {addr.postalCode}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
 
         <PickupAddressForm />
       </div>
-    </main>
+    </MerchantShell>
   );
 }

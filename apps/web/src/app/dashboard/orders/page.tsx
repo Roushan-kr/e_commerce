@@ -1,75 +1,95 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
 import { formatInrFromPaise } from '@/lib/money';
 import { getMerchantSuborders } from '@ecommerce/commerce';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
+import { ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantOrdersPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const rows = await getMerchantSuborders(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Merchant Orders ({rows.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Merchant Orders (${rows.length})`}
+        description="View suborders allocated to your store, commission deductions, and fulfillment status."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Orders' }]}
+      />
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-neutral-600">
-          No orders yet for your store.
-        </div>
+        <EmptyState
+          icon={ShoppingBag}
+          title="No orders yet"
+          description="Orders containing your store's products will appear here."
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="px-4 py-3">Suborder #</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Subtotal</th>
-                <th className="px-4 py-3">Commission</th>
-                <th className="px-4 py-3">Net Payable</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Suborder #</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Subtotal</TableHead>
+                <TableHead>Commission</TableHead>
+                <TableHead>Net Payable</TableHead>
+                <TableHead>Payment</TableHead>
+                <TableHead>Fulfillment</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.map(({ suborder, customerName, paymentStatus }) => (
-                <tr key={suborder.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-3 font-medium">{suborder.merchantOrderNumber}</td>
-                  <td className="px-4 py-3">{customerName}</td>
-                  <td className="px-4 py-3">{formatInrFromPaise(suborder.subtotalPaise)}</td>
-                  <td className="px-4 py-3">{formatInrFromPaise(suborder.commissionPaise)}</td>
-                  <td className="px-4 py-3 font-medium">
+                <TableRow key={suborder.id}>
+                  <TableCell className="font-mono text-xs font-medium">
+                    {suborder.merchantOrderNumber}
+                  </TableCell>
+                  <TableCell>{customerName}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {formatInrFromPaise(suborder.subtotalPaise)}
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {formatInrFromPaise(suborder.commissionPaise)}
+                  </TableCell>
+                  <TableCell className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
                     {formatInrFromPaise(suborder.merchantAmountPaise)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium uppercase">
-                      {suborder.status} ({paymentStatus})
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Link
-                      href={`/dashboard/orders/${suborder.id}`}
-                      className="font-medium text-neutral-900 hover:underline"
-                    >
-                      Manage
-                    </Link>
-                  </td>
-                </tr>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={paymentStatus} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={suborder.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link href={`/dashboard/orders/${suborder.id}`}>Manage</Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
       )}
-    </main>
+    </MerchantShell>
   );
 }

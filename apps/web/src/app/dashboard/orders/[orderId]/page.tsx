@@ -1,7 +1,22 @@
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireMerchantPage } from '@/lib/auth';
 import { formatInrFromPaise } from '@/lib/money';
 import { getMerchantSuborderById } from '@ecommerce/commerce';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
+import { Truck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SuborderStatusActions } from './suborder-status-actions';
@@ -13,8 +28,9 @@ export default async function MerchantOrderDetailPage({
 }: {
   params: Promise<{ orderId: string }>;
 }) {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
   const { orderId } = await params;
+  const env = getEnv();
 
   const detail = await getMerchantSuborderById(
     getDb(),
@@ -27,70 +43,106 @@ export default async function MerchantOrderDetailPage({
   }
 
   const { suborder, order, items } = detail;
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/dashboard/orders" className="text-sm text-neutral-500 hover:underline">
-          ← Back to Merchant Orders
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">{suborder.merchantOrderNumber}</h1>
-        <p className="text-sm text-neutral-600">
-          Parent Order: {order.orderNumber} · Status: <strong>{suborder.status}</strong> ·
-          Payment: <strong>{order.paymentStatus}</strong>
-        </p>
-      </div>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={suborder.merchantOrderNumber}
+        description={`Parent Order: ${order.orderNumber} · Customer: ${order.customerName}`}
+        breadcrumbs={[
+          { label: 'Overview', href: '/dashboard' },
+          { label: 'Orders', href: '/dashboard/orders' },
+          { label: suborder.merchantOrderNumber },
+        ]}
+        actions={
+          <div className="flex items-center gap-2">
+            <StatusBadge status={order.paymentStatus} />
+            <StatusBadge status={suborder.status} />
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/dashboard/orders/${suborder.id}/shipping`}>
+                <Truck className="h-4 w-4" />
+                Manage Shipping
+              </Link>
+            </Button>
+          </div>
+        }
+      />
 
       <div className="space-y-6">
-        <section className="rounded-xl border border-neutral-200 bg-white p-6 text-sm">
-          <h2 className="mb-3 text-base font-semibold">Financial Snapshot</h2>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <dt className="text-neutral-500">Subtotal</dt>
-              <dd className="font-semibold">{formatInrFromPaise(suborder.subtotalPaise)}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">
-                Platform Commission ({(suborder.commissionRateBps / 100).toFixed(2)}%)
-              </dt>
-              <dd className="font-semibold">{formatInrFromPaise(suborder.commissionPaise)}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Merchant Payable</dt>
-              <dd className="font-semibold text-emerald-700">
-                {formatInrFromPaise(suborder.merchantAmountPaise)}
-              </dd>
-            </div>
-          </dl>
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Financial Snapshot</CardTitle>
+            <CardDescription>Immutable commission and payable amounts captured at checkout</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Subtotal</dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums">
+                  {formatInrFromPaise(suborder.subtotalPaise)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">
+                  Platform Commission ({(suborder.commissionRateBps / 100).toFixed(2)}%)
+                </dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums text-muted-foreground">
+                  {formatInrFromPaise(suborder.commissionPaise)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Merchant Payable</dt>
+                <dd className="mt-1 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {formatInrFromPaise(suborder.merchantAmountPaise)}
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 className="mb-3 text-base font-semibold">Items</h2>
-          <ul className="divide-y divide-neutral-200 text-sm">
-            {items.map((item) => (
-              <li key={item.id} className="flex justify-between py-2">
-                <span>
-                  {item.productName} ({formatInrFromPaise(item.unitPricePaise)} × {item.quantity})
-                </span>
-                <span className="font-medium">{formatInrFromPaise(item.lineTotalPaise)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <CardTitle>Items ({items.length})</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Unit Price</TableHead>
+                  <TableHead>Qty</TableHead>
+                  <TableHead className="text-right">Line Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="font-medium">{item.productName}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {formatInrFromPaise(item.unitPricePaise)}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{item.quantity}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatInrFromPaise(item.lineTotalPaise)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-semibold">Order Status Transition</h2>
-            <Link
-              href={`/dashboard/orders/${suborder.id}/shipping`}
-              className="text-sm font-medium text-blue-600 hover:underline"
-            >
-              Manage Shipping →
-            </Link>
-          </div>
-          <SuborderStatusActions orderId={suborder.id} currentStatus={suborder.status} />
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Order Status Transition</CardTitle>
+            <CardDescription>Advance fulfillment status along allowed workflow transitions</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SuborderStatusActions orderId={suborder.id} currentStatus={suborder.status} />
+          </CardContent>
+        </Card>
       </div>
-    </main>
+    </MerchantShell>
   );
 }

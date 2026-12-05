@@ -1,53 +1,62 @@
-import { LogoutButton } from '@/components/logout-button';
+import { MerchantShell } from '@/components/layout/merchant-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireMerchantPage } from '@/lib/auth';
+import { getEnv } from '@ecommerce/config';
 import { getDb } from '@ecommerce/db';
 import { listMerchantReviews } from '@ecommerce/reviews';
-import Link from 'next/link';
+import { Star } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MerchantReviewsPage() {
-  const { membership } = await requireMerchantPage();
+  const { session, membership } = await requireMerchantPage();
+  const env = getEnv();
   const reviews = await listMerchantReviews(getDb(), membership.merchantId);
+  const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${membership.merchantSlug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/dashboard" className="text-sm text-neutral-500 hover:underline">
-            ← Dashboard Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Product Reviews ({reviews.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/dashboard/login" />
-      </header>
+    <MerchantShell user={session.user} membership={membership} storeUrl={storeUrl}>
+      <PageHeader
+        title={`Product Reviews (${reviews.length})`}
+        description="Verified-purchase feedback from customers on your products."
+        breadcrumbs={[{ label: 'Overview', href: '/dashboard' }, { label: 'Reviews' }]}
+      />
 
       {reviews.length === 0 ? (
-        <div className="rounded-xl border border-neutral-200 bg-white p-8 text-sm text-neutral-600">
-          No customer reviews yet.
-        </div>
+        <EmptyState
+          icon={Star}
+          title="No customer reviews yet"
+          description="Verified customer reviews for your products will appear here."
+        />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {reviews.map((r) => (
-            <div key={r.id} className="rounded-xl border border-neutral-200 bg-white p-5 text-sm">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold">
-                  {r.rating}/5 — {r.title}
-                </p>
-                <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs uppercase">
-                  {r.status}
-                </span>
-              </div>
-              <p className="mt-1 text-neutral-700">{r.body}</p>
-              {r.merchantReply && (
-                <p className="mt-2 rounded bg-neutral-50 p-2 text-xs text-neutral-600">
-                  Your reply: {r.merchantReply}
-                </p>
-              )}
-            </div>
+            <Card key={r.id}>
+              <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="tabular-nums">
+                    {r.rating} / 5 ★
+                  </Badge>
+                  <CardTitle>{r.title}</CardTitle>
+                </div>
+                <StatusBadge status={r.status} />
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p className="text-muted-foreground">{r.body}</p>
+                {r.merchantReply && (
+                  <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+                    <strong className="text-foreground">Your reply:</strong> {r.merchantReply}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}
-    </main>
+    </MerchantShell>
   );
 }
