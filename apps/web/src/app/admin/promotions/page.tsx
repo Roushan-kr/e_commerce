@@ -1,53 +1,76 @@
-import { LogoutButton } from '@/components/logout-button';
+import { AdminShell } from '@/components/layout/admin-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireAdminPage } from '@/lib/auth';
 import { getDb } from '@ecommerce/db';
 import { listCoupons } from '@ecommerce/promotions';
-import Link from 'next/link';
+import { Tag } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPromotionsPage() {
-  await requireAdminPage();
+  const session = await requireAdminPage();
   const list = await listCoupons(getDb());
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/admin" className="text-sm text-neutral-500 hover:underline">
-            ← Admin Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Coupons & Promotions ({list.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/admin/login" />
-      </header>
+    <AdminShell user={session.user}>
+      <PageHeader
+        title={`Coupons & Promotions (${list.length})`}
+        description="Platform-funded and merchant-funded promotional codes across the marketplace."
+        breadcrumbs={[{ label: 'Overview', href: '/admin' }, { label: 'Promotions' }]}
+      />
 
-      <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-            <tr>
-              <th className="px-4 py-3">Code</th>
-              <th className="px-4 py-3">Funding</th>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Redemptions</th>
-              <th className="px-4 py-3">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200">
-            {list.map((c) => (
-              <tr key={c.id}>
-                <td className="px-4 py-3 font-mono font-semibold">{c.code}</td>
-                <td className="px-4 py-3 uppercase text-xs">{c.fundingOwner}</td>
-                <td className="px-4 py-3">{c.discountType}</td>
-                <td className="px-4 py-3">
-                  {c.currentRedemptions} / {c.maxTotalRedemptions ?? '∞'}
-                </td>
-                <td className="px-4 py-3 uppercase text-xs">{c.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </main>
+      {list.length === 0 ? (
+        <EmptyState
+          icon={Tag}
+          title="No promotions created yet"
+          description="Coupons created by the platform or merchants will appear here."
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Code</TableHead>
+                <TableHead>Funding</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Redemptions</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-mono font-semibold">{c.code}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="capitalize">
+                      {c.fundingOwner}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="capitalize">{c.discountType}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {c.currentRedemptions} / {c.maxTotalRedemptions ?? '∞'}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={c.status} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+    </AdminShell>
   );
 }

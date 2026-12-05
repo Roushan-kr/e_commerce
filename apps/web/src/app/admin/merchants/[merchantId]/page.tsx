@@ -1,7 +1,12 @@
+import { AdminShell } from '@/components/layout/admin-shell';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdminPage } from '@/lib/auth';
 import { getEnv } from '@ecommerce/config';
 import { eq, getDb, merchantUsers, merchants, users } from '@ecommerce/db';
-import Link from 'next/link';
+import { ExternalLink } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { MerchantStatusActions } from './merchant-status-actions';
 
@@ -12,7 +17,7 @@ export default async function AdminMerchantDetailPage({
 }: {
   params: Promise<{ merchantId: string }>;
 }) {
-  await requireAdminPage();
+  const session = await requireAdminPage();
   const { merchantId } = await params;
   const env = getEnv();
   const db = getDb();
@@ -40,67 +45,92 @@ export default async function AdminMerchantDetailPage({
   const storeUrl = `${env.DEFAULT_STORE_PROTOCOL}://${merchant.slug}.${env.ROOT_DOMAIN}`;
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <div className="mb-6">
-        <Link href="/admin/merchants" className="text-sm text-neutral-500 hover:underline">
-          ← Back to Merchants
-        </Link>
-        <h1 className="mt-2 text-2xl font-bold">{merchant.name}</h1>
-        <p className="text-sm text-neutral-600">
-          Slug: <code>{merchant.slug}</code> · Status: <strong>{merchant.status}</strong>
-        </p>
-      </div>
+    <AdminShell user={session.user}>
+      <PageHeader
+        title={merchant.name}
+        description={`Slug: ${merchant.slug}`}
+        breadcrumbs={[
+          { label: 'Overview', href: '/admin' },
+          { label: 'Merchants', href: '/admin/merchants' },
+          { label: merchant.name },
+        ]}
+        actions={<StatusBadge status={merchant.status} />}
+      />
 
       <div className="space-y-6">
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">Store Details</h2>
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-neutral-500">Storefront URL</dt>
-              <dd>
-                <a href={storeUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
-                  {storeUrl}
-                </a>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Commission</dt>
-              <dd>{(merchant.commissionBps / 100).toFixed(2)}% ({merchant.commissionBps} bps)</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Contact Email</dt>
-              <dd>{merchant.contactEmail ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-neutral-500">Contact Phone</dt>
-              <dd>{merchant.contactPhone ?? '—'}</dd>
-            </div>
-          </dl>
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Store Details</CardTitle>
+            <CardDescription>Configuration, storefront URL, and contact details</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">Storefront URL</dt>
+                <dd className="mt-1">
+                  <a
+                    href={storeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-info hover:underline"
+                  >
+                    {storeUrl}
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Commission Rate</dt>
+                <dd className="mt-1 font-medium tabular-nums">
+                  {(merchant.commissionBps / 100).toFixed(2)}% ({merchant.commissionBps} bps)
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Contact Email</dt>
+                <dd className="mt-1">{merchant.contactEmail ?? '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Contact Phone</dt>
+                <dd className="mt-1">{merchant.contactPhone ?? '—'}</dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 className="mb-4 text-lg font-semibold">Merchant Governance</h2>
-          <MerchantStatusActions merchantId={merchant.id} currentStatus={merchant.status} />
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Merchant Governance</CardTitle>
+            <CardDescription>Approve or suspend this merchant&apos;s selling privileges</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MerchantStatusActions merchantId={merchant.id} currentStatus={merchant.status} />
+          </CardContent>
+        </Card>
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 className="mb-3 text-lg font-semibold">Assigned Users</h2>
-          {staff.length === 0 ? (
-            <p className="text-sm text-neutral-500">No users assigned.</p>
-          ) : (
-            <ul className="divide-y divide-neutral-200 text-sm">
-              {staff.map((u) => (
-                <li key={u.email} className="flex items-center justify-between py-2">
-                  <span>
-                    {u.name} ({u.email})
-                  </span>
-                  <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs">{u.role}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Assigned Users</CardTitle>
+            <CardDescription>Owners and staff members with access to this store</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {staff.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No users assigned.</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {staff.map((u) => (
+                  <li key={u.email} className="flex items-center justify-between py-2.5">
+                    <div>
+                      <p className="font-medium">{u.name}</p>
+                      <p className="text-xs text-muted-foreground">{u.email}</p>
+                    </div>
+                    <Badge variant="outline">{u.role.replace(/_/g, ' ')}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
-    </main>
+    </AdminShell>
   );
 }

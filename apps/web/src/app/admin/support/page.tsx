@@ -1,47 +1,83 @@
-import { LogoutButton } from '@/components/logout-button';
+import { AdminShell } from '@/components/layout/admin-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireAdminPage } from '@/lib/auth';
 import { getDb } from '@ecommerce/db';
 import { listAdminTickets } from '@ecommerce/support';
-import Link from 'next/link';
+import { LifeBuoy } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminSupportPage() {
-  await requireAdminPage();
+  const session = await requireAdminPage();
   const tickets = await listAdminTickets(getDb());
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/admin" className="text-sm text-neutral-500 hover:underline">
-            ← Admin Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Support & Grievances ({tickets.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/admin/login" />
-      </header>
+    <AdminShell user={session.user}>
+      <PageHeader
+        title={`Support & Grievances (${tickets.length})`}
+        description="Track customer support tickets, order disputes, and statutory grievance timelines."
+        breadcrumbs={[{ label: 'Overview', href: '/admin' }, { label: 'Support' }]}
+      />
 
-      <div className="space-y-3">
-        {tickets.map((t) => (
-          <div
-            key={t.id}
-            className="flex items-center justify-between rounded-xl border border-neutral-200 bg-white p-5 text-sm"
-          >
-            <div>
-              <p className="font-semibold">
-                {t.ticketReference} — {t.subject}
-              </p>
-              <p className="text-xs text-neutral-500">
-                {t.customerEmail} · Category: {t.category} · Priority: {t.priority}
-              </p>
-            </div>
-            <span className="rounded bg-neutral-100 px-2.5 py-0.5 text-xs uppercase">
-              {t.status}
-            </span>
-          </div>
-        ))}
-      </div>
-    </main>
+      {tickets.length === 0 ? (
+        <EmptyState
+          icon={LifeBuoy}
+          title="No support tickets"
+          description="Customer and merchant support tickets will appear here."
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Reference</TableHead>
+                <TableHead>Subject</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tickets.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell className="font-mono text-xs font-medium">
+                    {t.ticketReference}
+                  </TableCell>
+                  <TableCell className="font-medium">{t.subject}</TableCell>
+                  <TableCell className="text-muted-foreground">{t.customerEmail}</TableCell>
+                  <TableCell className="capitalize">{t.category.replace(/_/g, ' ')}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        t.priority === 'urgent' || t.priority === 'high' ? 'destructive' : 'outline'
+                      }
+                      className="capitalize"
+                    >
+                      {t.priority}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={t.status} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+    </AdminShell>
   );
 }

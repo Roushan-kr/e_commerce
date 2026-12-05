@@ -1,52 +1,72 @@
-import { LogoutButton } from '@/components/logout-button';
+import { AdminShell } from '@/components/layout/admin-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { requireAdminPage } from '@/lib/auth';
 import { getDb } from '@ecommerce/db';
 import { listAdminNotificationsAndOutbox } from '@ecommerce/notifications';
-import Link from 'next/link';
+import { Bell } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminNotificationsPage() {
-  await requireAdminPage();
+  const session = await requireAdminPage();
   const data = await listAdminNotificationsAndOutbox(getDb());
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/admin" className="text-sm text-neutral-500 hover:underline">
-            ← Admin Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Notification Delivery Monitoring</h1>
-        </div>
-        <LogoutButton redirectTo="/admin/login" />
-      </header>
+    <AdminShell user={session.user}>
+      <PageHeader
+        title={`Notification Delivery (${data.outbox.length})`}
+        description="Monitor in-app and email notification outbox delivery attempts."
+        breadcrumbs={[{ label: 'Overview', href: '/admin' }, { label: 'Notifications' }]}
+      />
 
-      <section className="rounded-xl border border-neutral-200 bg-white p-6">
-        <h2 className="mb-4 text-lg font-semibold">Outbox ({data.outbox.length})</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="py-2 pr-4">Channel</th>
-                <th className="py-2 pr-4">Recipient</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2">Attempts</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
+      {data.outbox.length === 0 ? (
+        <EmptyState
+          icon={Bell}
+          title="No outbox deliveries yet"
+          description="Notification delivery records will appear here as events are dispatched."
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Channel</TableHead>
+                <TableHead>Recipient</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Attempts</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.outbox.map((o) => (
-                <tr key={o.id}>
-                  <td className="py-2 pr-4 uppercase text-xs">{o.channel}</td>
-                  <td className="py-2 pr-4">{o.recipientEmail ?? 'in-app'}</td>
-                  <td className="py-2 pr-4 uppercase text-xs">{o.status}</td>
-                  <td className="py-2">{o.attempts}</td>
-                </tr>
+                <TableRow key={o.id}>
+                  <TableCell>
+                    <Badge variant="outline" className="uppercase">
+                      {o.channel}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{o.recipientEmail ?? 'in-app'}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={o.status} />
+                  </TableCell>
+                  <TableCell className="tabular-nums">{o.attempts}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+            </TableBody>
+          </Table>
+        </Card>
+      )}
+    </AdminShell>
   );
 }

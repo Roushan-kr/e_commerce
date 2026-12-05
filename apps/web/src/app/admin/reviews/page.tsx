@@ -1,47 +1,55 @@
-import { LogoutButton } from '@/components/logout-button';
+import { AdminShell } from '@/components/layout/admin-shell';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { StatusBadge } from '@/components/shared/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireAdminPage } from '@/lib/auth';
 import { getDb } from '@ecommerce/db';
 import { listAllReviewsForAdmin } from '@ecommerce/reviews';
-import Link from 'next/link';
+import { Star } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminReviewsPage() {
-  await requireAdminPage();
+  const session = await requireAdminPage();
   const reviews = await listAllReviewsForAdmin(getDb());
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-6">
-        <div>
-          <Link href="/admin" className="text-sm text-neutral-500 hover:underline">
-            ← Admin Overview
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold">Review Moderation ({reviews.length})</h1>
-        </div>
-        <LogoutButton redirectTo="/admin/login" />
-      </header>
+    <AdminShell user={session.user}>
+      <PageHeader
+        title={`Review Moderation (${reviews.length})`}
+        description="Inspect verified-purchase customer reviews and reported feedback."
+        breadcrumbs={[{ label: 'Overview', href: '/admin' }, { label: 'Reviews' }]}
+      />
 
-      <div className="space-y-3">
-        {reviews.map((r) => (
-          <div key={r.id} className="rounded-xl border border-neutral-200 bg-white p-5 text-sm">
-            <div className="flex items-center justify-between">
-              <p className="font-semibold">
-                {r.rating}/5 — {r.title}
-                {r.isReported && (
-                  <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-xs text-red-700">
-                    Reported
-                  </span>
-                )}
-              </p>
-              <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs uppercase">
-                {r.status}
-              </span>
-            </div>
-            <p className="mt-1 text-neutral-700">{r.body}</p>
-          </div>
-        ))}
-      </div>
-    </main>
+      {reviews.length === 0 ? (
+        <EmptyState
+          icon={Star}
+          title="No product reviews yet"
+          description="Verified customer reviews will appear here once submitted."
+        />
+      ) : (
+        <div className="space-y-3">
+          {reviews.map((r) => (
+            <Card key={r.id}>
+              <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="tabular-nums">
+                    {r.rating} / 5 ★
+                  </Badge>
+                  <CardTitle>{r.title}</CardTitle>
+                  {r.isReported && <Badge variant="destructive">Reported</Badge>}
+                </div>
+                <StatusBadge status={r.status} />
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{r.body}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </AdminShell>
   );
 }
