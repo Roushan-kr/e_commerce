@@ -25,12 +25,24 @@ importers:
       '@ecommerce/ledger':
         specifier: workspace:*
         version: link:../../packages/ledger
+      '@ecommerce/notifications':
+        specifier: workspace:*
+        version: link:../../packages/notifications
       '@ecommerce/payments':
         specifier: workspace:*
         version: link:../../packages/payments
+      '@ecommerce/promotions':
+        specifier: workspace:*
+        version: link:../../packages/promotions
+      '@ecommerce/reviews':
+        specifier: workspace:*
+        version: link:../../packages/reviews
       '@ecommerce/shipping':
         specifier: workspace:*
         version: link:../../packages/shipping
+      '@ecommerce/support':
+        specifier: workspace:*
+        version: link:../../packages/support
       '@ecommerce/tenancy':
         specifier: workspace:*
         version: link:../../packages/tenancy
@@ -99,6 +111,9 @@ importers:
       '@ecommerce/db':
         specifier: workspace:*
         version: link:../db
+      '@ecommerce/promotions':
+        specifier: workspace:*
+        version: link:../promotions
       '@noble/hashes':
         specifier: ^1.7.1
         version: 1.8.0
@@ -185,6 +200,28 @@ importers:
         specifier: ^3.0.9
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
+  packages/notifications:
+    dependencies:
+      '@ecommerce/config':
+        specifier: workspace:*
+        version: link:../config
+      '@ecommerce/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@types/node':
+        specifier: ^22.13.10
+        version: 22.20.7
+      dotenv:
+        specifier: ^16.4.7
+        version: 16.6.1
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
   packages/payments:
     dependencies:
       '@ecommerce/commerce':
@@ -199,10 +236,60 @@ importers:
       '@ecommerce/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@ecommerce/promotions':
+        specifier: workspace:*
+        version: link:../promotions
       zod:
         specifier: ^3.24.2
         version: 3.25.76
     devDependencies:
+      '@types/node':
+        specifier: ^22.13.10
+        version: 22.20.7
+      dotenv:
+        specifier: ^16.4.7
+        version: 16.6.1
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  packages/promotions:
+    dependencies:
+      '@ecommerce/config':
+        specifier: workspace:*
+        version: link:../config
+      '@ecommerce/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@types/node':
+        specifier: ^22.13.10
+        version: 22.20.7
+      dotenv:
+        specifier: ^16.4.7
+        version: 16.6.1
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  packages/reviews:
+    dependencies:
+      '@ecommerce/config':
+        specifier: workspace:*
+        version: link:../config
+      '@ecommerce/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
+      '@ecommerce/commerce':
+        specifier: workspace:*
+        version: link:../commerce
       '@types/node':
         specifier: ^22.13.10
         version: 22.20.7
@@ -237,6 +324,28 @@ importers:
       '@ecommerce/payments':
         specifier: workspace:*
         version: link:../payments
+      '@types/node':
+        specifier: ^22.13.10
+        version: 22.20.7
+      dotenv:
+        specifier: ^16.4.7
+        version: 16.6.1
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.9
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  packages/support:
+    dependencies:
+      '@ecommerce/config':
+        specifier: workspace:*
+        version: link:../config
+      '@ecommerce/db':
+        specifier: workspace:*
+        version: link:../db
+    devDependencies:
       '@types/node':
         specifier: ^22.13.10
         version: 22.20.7
